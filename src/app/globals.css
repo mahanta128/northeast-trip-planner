@@ -22,6 +22,19 @@ html {
   --foreground:      #1C2333;
 }
 
+/* Rhinotrek 2.0 tokens — the minimal white homepage design system.
+   Generates utilities such as bg-brand, text-ink-muted, border-line, bg-sage. */
+@theme {
+  --color-brand:       #245438;   /* forest green — primary brand colour */
+  --color-brand-hover: #1B412B;
+  --color-surface:     #FFFFFF;   /* primary background */
+  --color-surface-alt: #FAF9F5;   /* secondary background */
+  --color-ink:         #202124;   /* primary text */
+  --color-ink-muted:   #68716B;   /* secondary text */
+  --color-sage:        #E8EEE5;   /* soft sage — chips, icon wells */
+  --color-line:        #E2E5E0;   /* borders and dividers */
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -34,51 +47,6 @@ body {
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
-}
-
-/* ─── DateRangePicker range band ───────────────────────────── */
-
-.rdp-range-start {
-  background: linear-gradient(to right, transparent 50%, #dde8f7 50%);
-}
-.rdp-range-end {
-  background: linear-gradient(to left, transparent 50%, #dde8f7 50%);
-}
-.rdp-range-mid {
-  background: #dde8f7;
-}
-.rdp-range-start.rdp-range-end {
-  background: transparent;
-}
-.rdp-range-start .rdp-btn,
-.rdp-range-end .rdp-btn {
-  background: linear-gradient(135deg, #2551CC, #163099);
-  color: white;
-  box-shadow: 0 2px 8px rgba(37, 81, 204, 0.35);
-}
-.rdp-range-start .rdp-btn:hover,
-.rdp-range-end .rdp-btn:hover {
-  background: linear-gradient(135deg, #1e45b8, #112680);
-}
-.rdp-range-mid .rdp-btn {
-  color: #2551CC;
-  border-radius: 0;
-}
-.rdp-range-mid .rdp-btn:hover {
-  background-color: #c8d9f5;
-}
-.rdp-today:not(.rdp-range-start):not(.rdp-range-end) .rdp-btn {
-  color: #2551CC;
-  font-weight: 800;
-}
-.rdp-off .rdp-btn {
-  opacity: 0.2;
-  cursor: not-allowed;
-  pointer-events: none;
-}
-.rdp-out {
-  visibility: hidden;
-  pointer-events: none;
 }
 
 /* ─── CTA ready pulse ────────────────────────────────────── */

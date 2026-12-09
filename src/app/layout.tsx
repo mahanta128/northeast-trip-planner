@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Rhinotrek — Plan Northeast India",
-  description: "Reality-checked trips for Meghalaya, Arunachal Pradesh and Sikkim. Routes, weather, permits and budgets — planned properly.",
+  title: "Rhinotrek — Explore Northeast India",
+  description: "Discover how to explore Northeast India — by air, rail and road. Reality-checked trip planning across the eight Northeast states, with RHYE, your travel companion.",
 };
 
 export default function RootLayout({

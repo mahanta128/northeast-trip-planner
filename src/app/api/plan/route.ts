@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
     Array.isArray(inspirationLocations) ? inspirationLocations : [];
 
   const inspirationLine = inspirationList.length
-    ? `\nTraveller's saved inspiration — they specifically want to visit these places (from Instagram): ${inspirationList
+    ? `\nTraveller's chosen destination — they specifically want to visit: ${inspirationList
         .map((l) => `${l.name}${l.state ? ` (${l.state})` : ""}`)
         .join(", ")}. Prioritise these locations in the itinerary wherever they fit a realistic, geographically sane route. Do NOT force in every single one if the route or day count makes it unrealistic — pick the subset that fits best and build the plan around them instead of a generic route.`
     : "";
@@ -157,7 +157,7 @@ Traveler-specific rules for ${travelerLine}:
 - Small group (3–5): shared SUVs, twin/triple rooms, split costs on activities.
 - Large group (6+): private vehicle hire mandatory, villa or multi-room stays where practical, group discounts on entry fees.
 
-inspirationNote: ${inspirationList.length ? `1 sentence. If any of the traveller's saved inspiration places (${inspirationList.map((l) => l.name).join(", ")}) could not reasonably be included, name which ones and briefly say why. If all were included, say so. Max 20 words.` : `Leave as empty string "" — no inspiration locations were provided.`}
+inspirationNote: ${inspirationList.length ? `1 sentence. If any of the traveller's chosen places (${inspirationList.map((l) => l.name).join(", ")}) could not reasonably be included, name which ones and briefly say why. If all were included, say so. Max 20 words.` : `Leave as empty string "" — no inspiration locations were provided.`}
 
 Banned words: breathtaking, vibrant, nestled, gem, immerse, stunning, lush, picturesque, charming, paradise, amazing, wonderful, beautiful.
 All trips must route through Guwahati.`;

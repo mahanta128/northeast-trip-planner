@@ -3,12 +3,11 @@
 import { useState, useEffect } from "react";
 import { flushSync } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { format, differenceInCalendarDays } from "date-fns";
-import type { DateRange } from "react-day-picker";
+import { format, addDays, parseISO } from "date-fns";
+import { useRouter } from "next/navigation";
+import { TRIP_DEFAULTS, type BudgetKey, type TripRequest } from "@/lib/trip/request";
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import DateRangePicker from "./DateRangePicker";
-import TripBudgetEstimator from "./TripBudgetEstimator";
 import RhyeChat, { RhinoIcon } from "./RhyeChat";
 import { PremiumIcon, InlineIcon } from "./ui/Icon";
 import {
@@ -16,7 +15,6 @@ import {
   type BudgetTier, type ComputedBudget, type SeasonData, type PermitData, type FestivalData,
 } from "../lib/tripData";
 import { meghalayaKnowledge } from "../lib/meghalaya";
-import type { InspirationLocation } from "@/lib/inspiration/types";
 
 const JourneyMap = dynamic(() => import("./JourneyMap"), {
   ssr: false,
@@ -29,58 +27,6 @@ const JourneyMap = dynamic(() => import("./JourneyMap"), {
 
 /* ─── Constants ───────────────────────────────────────────── */
 
-const DESTINATIONS = [
-  {
-    name: "Meghalaya", short: "Meghalaya", icon: "tree-pine", active: true,
-    subtitle: "Monsoon Serenity",
-    img: "/meghalaya-living-root-bridge.jpg",
-  },
-  {
-    name: "Arunachal Pradesh", short: "Arunachal", icon: "mountain", active: true,
-    subtitle: "Dawn-lit Mountains",
-    img: "https://images.unsplash.com/photo-1672399444836-3f2d667ded8e?auto=format&fit=crop&w=800&q=80",
-  },
-  {
-    name: "Sikkim", short: "Sikkim", icon: "snowflake", active: true,
-    subtitle: "Mystic Himalayas",
-    img: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80",
-  },
-  {
-    name: "Assam", short: "Assam", icon: "leaf", active: true,
-    subtitle: "Garden of the East",
-    img: "/assam.png",
-  },
-  {
-    name: "Manipur", short: "Manipur", icon: "waves", active: true,
-    subtitle: "Jewel of the East",
-    img: "/manipur.png",
-  },
-  {
-    name: "Mizoram", short: "Mizoram", icon: "mountain", active: true,
-    subtitle: "Blue Mountain Serenity",
-    img: "/mizoram.jpg",
-  },
-  {
-    name: "Nagaland", short: "Nagaland", icon: "flame", active: true,
-    subtitle: "Land of Festivals",
-    img: "https://images.unsplash.com/photo-1508193638397-1c4234db14d8?auto=format&fit=crop&w=800&q=80",
-  },
-];
-
-const VIBES = [
-  { label: "Relaxed",     img: "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=800&q=100" },
-  { label: "Adventure",   img: "https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=800&q=100" },
-  { label: "Photography", img: "https://images.unsplash.com/photo-1452587925148-ce544e77e70d?auto=format&fit=crop&w=800&q=100" },
-  { label: "Cafes",       img: "https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=800&q=100" },
-  { label: "Nature",      img: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=800&q=100" },
-];
-
-const TRAVEL_STYLES = [
-  { label: "Family",             img: "https://images.unsplash.com/photo-1609220136736-443140cffec6?auto=format&fit=crop&w=800&q=100" },
-  { label: "Romantic / Couples", img: "https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=800&q=100" },
-  { label: "Group",              img: "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=800&q=100" },
-  { label: "Private / Solo",     img: "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=800&q=100" },
-];
 const STEPS   = ["Finding best travel route", "Matching budget", "Building itinerary"];
 
 const BUDGET_LEVELS = [
@@ -109,17 +55,6 @@ const BUDGET_LEVELS = [
 
 /* ─── Types ───────────────────────────────────────────────── */
 
-interface FormState {
-  origin: string;
-  destination: string;
-  startDate: Date | undefined;
-  endDate: Date | undefined;
-  budget: string;
-  vibes: string[];
-  travelers: number;
-  travelStyle: string;
-}
-
 interface TransportLeg {
   mode: string; leg: string; duration: string; cost: string;
 }
@@ -136,13 +71,6 @@ interface TripPlan {
   inspirationNote?: string;
 }
 
-const INITIAL: FormState = {
-  origin: "", destination: "Meghalaya",
-  startDate: undefined, endDate: undefined,
-  budget: "Comfortable", vibes: [], travelers: 2,
-  travelStyle: "Romantic / Couples",
-};
-
 interface TripContext {
   days: number;
   travelers: number;
@@ -156,18 +84,13 @@ interface TripContext {
   permit: PermitData;
   festivals: FestivalData[];
   travelStyle: string;
-  inspirationLocations?: InspirationLocation[];
-}
-
-/* ─── Divider ─────────────────────────────────────────────── */
-
-function Divider() {
-  return (
-    <div className="relative mb-9">
-      <div className="border-t border-[#DDE8F7]/70" />
-      <div className="absolute left-0 top-0 h-px w-8 bg-[#2551CC]/18" />
-    </div>
-  );
+  /** Specific places to build the route around, e.g. the searched-for town. */
+  inspirationLocations?: { id: string; name: string; state?: string }[];
+  /** Shown instead of exact dates when the traveller hasn't chosen any. */
+  datesLabel?: string;
+  flexibleDates?: boolean;
+  startISO?: string;
+  endISO?: string;
 }
 
 /* ─── Pill ────────────────────────────────────────────────── */
@@ -199,154 +122,58 @@ function Pill({
   );
 }
 
-/* ─── Season Snippet (in-form) ───────────────────────────── */
-
-function SeasonSnippet({ destination, startDate, moodBorder, moodBg }: {
-  destination: string;
-  startDate: Date | undefined;
-  moodBorder?: string;
-  moodBg?: string;
-}) {
-  if (!startDate) return null;
-  const month = startDate.getMonth() + 1;
-  const season = getSeasonData(destination, month);
-  const permit = PERMIT_INFO[destination];
-  const festivals = getFestivals(destination, month);
-
-  if (!season && !permit?.required && festivals.length === 0) return null;
-
-  return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0, y: -4 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -4 }}
-        transition={{ duration: 0.2 }}
-        className="rounded-2xl border px-4 py-3.5 flex flex-col gap-2.5 transition-colors duration-500"
-        style={{ borderColor: moodBorder ?? "#DDE8F7", background: moodBg ?? "rgba(238,243,251,0.6)" }}
-      >
-        {season && (
-          <div className="flex items-start gap-2.5">
-            <PremiumIcon name={season.icon} size={14} containerSize={28} radius={9} strokeWidth={1.75} shadow="none" className="mt-0.5" />
-            <div className="flex flex-col gap-0.5">
-              <p className="text-xs font-bold text-[#1C2333]">
-                {season.name} <span className="font-normal text-[#A8B5C8]">({season.months})</span>
-              </p>
-              <p className="text-xs text-[#6B7280] leading-snug">{season.weather}</p>
-              {season.pacing && (
-                <p className="text-xs text-[#2551CC] font-medium mt-0.5">{season.pacing}</p>
-              )}
-            </div>
-          </div>
-        )}
-        {permit?.required && (
-          <div className="flex items-start gap-2 pt-2 border-t border-[#DDE8F7]/60">
-            <InlineIcon name="warning" size={13} strokeWidth={1.75} className="shrink-0 mt-0.5" />
-            <p className="text-xs text-[#7B4A2A] leading-snug">
-              <span className="font-semibold">{permit.name}</span> required — apply before travel
-            </p>
-          </div>
-        )}
-        {festivals.length > 0 && (
-          <div className="flex items-start gap-2 pt-2 border-t border-[#DDE8F7]/60">
-            <InlineIcon name="festival" size={13} strokeWidth={1.75} className="shrink-0 mt-0.5" />
-            <p className="text-xs text-[#6B7280] leading-snug">
-              <span className="font-semibold">{festivals[0].name}</span> falls during your travel window ·{" "}
-              <span className="text-[#A8B5C8]">{festivals[0].location}</span>
-            </p>
-          </div>
-        )}
-      </motion.div>
-    </AnimatePresence>
-  );
-}
-
 /* ─── Loading ─────────────────────────────────────────────── */
 
-function LoadingState() {
+function LoadingState({ origin, place }: { origin: string; place: string }) {
   const [activeStep, setActiveStep] = useState(0);
-  const [completedSteps, setCompletedSteps] = useState<number[]>([]);
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setActiveStep((prev) => {
-        const next = prev < STEPS.length - 1 ? prev + 1 : prev;
-        setCompletedSteps((c) => (c.includes(prev) ? c : [...c, prev]));
-        return next;
-      });
+      setActiveStep((prev) => (prev < STEPS.length - 1 ? prev + 1 : prev));
     }, 1400);
     return () => clearInterval(interval);
   }, []);
 
   return (
-    <div
-      className="min-h-screen flex flex-col items-center justify-center gap-10 pt-16 px-4 relative overflow-hidden"
-      style={{ background: "linear-gradient(165deg, #090401 0%, #130800 35%, #1C0D02 65%, #080300 100%)" }}
-    >
-      {/* Atmospheric glow */}
-      <div className="absolute top-[-10%] right-[-8%] w-[500px] h-[440px] rounded-full pointer-events-none" style={{ background: "radial-gradient(circle, rgba(175,88,12,0.38) 0%, transparent 60%)", filter: "blur(88px)" }} />
-      <div className="absolute bottom-[5%] left-[-10%] w-[420px] h-[360px] rounded-full pointer-events-none" style={{ background: "radial-gradient(circle, rgba(18,55,16,0.44) 0%, transparent 60%)", filter: "blur(80px)" }} />
-
-      {/* Spinner */}
-      <div className="relative w-16 h-16">
-        <div className="absolute inset-0 rounded-full" style={{ border: "2px solid rgba(245,192,80,0.12)" }} />
-        <div className="absolute inset-0 rounded-full animate-spin" style={{ border: "2px solid transparent", borderTopColor: "#F5C060" }} />
+    <div className="mx-auto flex max-w-md flex-col items-center px-5 pt-20 pb-28 text-center" role="status" aria-live="polite">
+      <div className="relative h-16 w-16">
+        <div className="absolute inset-0 rounded-full border-2 border-sage" />
+        <div className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-brand" />
         <span className="absolute inset-0 flex items-center justify-center">
-          <InlineIcon name="compass" size={24} strokeWidth={1.4} color="rgba(245,192,80,0.70)" />
+          <RhinoIcon size={28} color="#245438" />
         </span>
       </div>
-
-      {/* Copy */}
-      <div className="text-center">
-        <p className="text-[1.05rem] font-semibold text-white/82 tracking-[-0.01em]">
-          Crafting your Rhinotrek journey
-        </p>
-        <p className="text-[0.82rem] text-white/32 mt-1.5 font-light">
-          Reading conditions · Building your dossier
-        </p>
-      </div>
-
-      {/* Steps */}
-      <div className="flex flex-col gap-2.5 w-full max-w-[280px]">
-        {STEPS.map((step, i) => {
-          const done   = completedSteps.includes(i);
-          const active = activeStep === i && !done;
+      <h1 className="mt-8 text-[1.6rem] font-bold tracking-[-0.02em] text-ink">Creating your trip</h1>
+      <p className="mt-2 text-[15px] text-ink-muted">
+        {origin} <span aria-hidden="true">→</span> {place}
+      </p>
+      <ol className="mt-9 w-full space-y-2.5 text-left">
+        {STEPS.map((label, i) => {
+          const done = i < activeStep;
+          const active = i === activeStep;
           return (
-            <motion.div
-              key={step}
-              initial={{ opacity: 0, x: -12 }}
-              animate={{ opacity: done ? 1 : active ? 1 : 0.35, x: 0 }}
-              transition={{ duration: 0.4, delay: i * 0.12 }}
-              className="flex items-center gap-3 px-4 py-3 rounded-2xl"
-              style={{
-                background: active ? "rgba(255,255,255,0.06)" : done ? "rgba(245,192,80,0.06)" : "transparent",
-                border: active ? "1px solid rgba(245,192,80,0.18)" : done ? "1px solid rgba(245,192,80,0.10)" : "1px solid rgba(255,255,255,0.05)",
-              }}
+            <li
+              key={label}
+              className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-[14.5px] transition-colors ${
+                active ? "border-brand/30 bg-sage/60 text-ink" : done ? "border-line bg-surface text-ink" : "border-line bg-surface text-ink-muted/70"
+              }`}
             >
-              <span className="w-5 h-5 flex items-center justify-center shrink-0">
-                {done ? (
-                  <svg className="w-4 h-4" viewBox="0 0 16 16" fill="none">
-                    <circle cx="8" cy="8" r="8" fill="rgba(245,192,80,0.18)" />
-                    <path d="M4.5 8l2.5 2.5 4.5-4.5" stroke="#F5C060" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                ) : active ? (
-                  <span className="w-2.5 h-2.5 rounded-full animate-pulse" style={{ background: "#F5C060" }} />
-                ) : (
-                  <span className="w-2.5 h-2.5 rounded-full" style={{ background: "rgba(255,255,255,0.14)" }} />
-                )}
+              <span
+                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] ${
+                  done ? "bg-brand text-white" : active ? "border-2 border-brand" : "border border-line"
+                }`}
+                aria-hidden="true"
+              >
+                {done ? "✓" : ""}
               </span>
-              <span className="text-[13px] font-medium" style={{ color: done ? "rgba(245,192,80,0.75)" : active ? "rgba(255,255,255,0.88)" : "rgba(255,255,255,0.30)" }}>
-                {step}
-              </span>
-            </motion.div>
+              {label}
+            </li>
           );
         })}
-      </div>
+      </ol>
     </div>
   );
 }
-
-/* ─── Reality Layer classifier ───────────────────────────── */
 
 type InsightStyle = {
   icon: string; label: string;
@@ -511,7 +338,7 @@ function getDayNote(location: string, highlights: string[], realityCheck: string
   return null;
 }
 
-function matchesInspiration(dayLocation: string, item: InspirationLocation): boolean {
+function matchesInspiration(dayLocation: string, item: { name: string }): boolean {
   const a = dayLocation.toLowerCase();
   const b = item.name.toLowerCase();
   return a.includes(b) || b.includes(a);
@@ -1110,7 +937,7 @@ function TripResults({ plan, context, onReset, onAskRhye }: { plan: TripPlan; co
     const lines = [
       plan.tripTitle,
       context?.destination ?? "Northeast India",
-      context ? `${context.startDateFormatted} – ${context.endDateFormatted} · ${context.days} Day${context.days !== 1 ? "s" : ""}` : "",
+      context ? `${context.datesLabel ?? `${context.startDateFormatted} – ${context.endDateFormatted}`} · ${context.days} Day${context.days !== 1 ? "s" : ""}` : "",
       context ? `${context.travelers} Traveller${context.travelers !== 1 ? "s" : ""}` : "",
       context ? `${context.budget.formatted} per person` : "",
       `Trip Match: ${scoreDisplay} — ${plan.tripFit.summary}`,
@@ -1672,7 +1499,7 @@ function TripResults({ plan, context, onReset, onAskRhye }: { plan: TripPlan; co
                             className="text-[9px] font-bold px-2 py-0.5 rounded-full border w-fit leading-none"
                             style={{ background: "rgba(88,199,178,0.12)", color: "#3FA890", borderColor: "rgba(88,199,178,0.30)" }}
                           >
-                            ★ From your inspiration
+                            ★ Your pick
                           </span>
                         )}
                       </div>
@@ -1950,766 +1777,220 @@ function TripResults({ plan, context, onReset, onAskRhye }: { plan: TripPlan; co
   );
 }
 
-/* ─── Homepage ────────────────────────────────────────────── */
+/* ─── Trip request + assumptions bar ──────────────────────── */
 
-function HomePage({
-  form, setForm, onSubmit, error,
+function travelStyleFor(n: number): string {
+  return n === 1 ? "Private / Solo" : n === 2 ? "Romantic / Couples" : n === 3 ? "Family" : "Group";
+}
+
+function buildContext(req: TripRequest): TripContext {
+  const flexible = !req.startDate;
+  const start = req.startDate ? parseISO(req.startDate) : addDays(new Date(), TRIP_DEFAULTS.flexibleLeadDays);
+  const end = addDays(start, req.days - 1);
+  const month = start.getMonth() + 1;
+  const place = req.place && req.place !== req.destination ? req.place : "";
+  return {
+    days: req.days,
+    travelers: req.travelers,
+    origin: req.origin,
+    destination: req.destination,
+    startDateFormatted: format(start, "d MMM yyyy"),
+    endDateFormatted: format(end, "d MMM yyyy"),
+    datesLabel: flexible ? `Flexible dates · around ${format(start, "MMMM yyyy")}` : undefined,
+    month,
+    budget: computeBudget(req.budget as BudgetTier, req.days, req.travelers, req.destination),
+    season: getSeasonData(req.destination, month),
+    permit: PERMIT_INFO[req.destination] ?? PERMIT_INFO["Meghalaya"],
+    festivals: getFestivals(req.destination, month),
+    travelStyle: travelStyleFor(req.travelers),
+    inspirationLocations: place ? [{ id: `place-${place}`, name: place, state: req.destination }] : undefined,
+    flexibleDates: flexible,
+    startISO: format(start, "yyyy-MM-dd"),
+    endISO: format(end, "yyyy-MM-dd"),
+  };
+}
+
+async function requestPlan(req: TripRequest, ctx: TripContext, signal?: AbortSignal): Promise<{ plan?: TripPlan; error?: string }> {
+  const budgetMeta = BUDGET_LEVELS.find((l) => l.key === req.budget);
+  try {
+    const res = await fetch("/api/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal,
+      body: JSON.stringify({
+        origin:         req.origin,
+        destination:    req.destination,
+        // Flexible dates: send no dates; season context still comes from the assumed month.
+        startDate:      ctx.flexibleDates ? undefined : ctx.startISO,
+        endDate:        ctx.flexibleDates ? undefined : ctx.endISO,
+        days:           req.days,
+        budget:         req.budget,
+        vibes:          [],
+        travelStyle:    ctx.travelStyle,
+        travelers:      req.travelers,
+        budgetTier:     budgetMeta?.budgetTier,
+        budgetStyle:    budgetMeta?.budgetStyle,
+        budgetRange:    ctx.budget.formatted,
+        seasonName:     ctx.season?.name ?? "",
+        seasonNote:     ctx.season ? `${ctx.season.weather}. ${ctx.season.roads}` : "",
+        permitRequired: ctx.permit.required,
+        permitName:     ctx.permit.name,
+        festivals:      ctx.festivals.map((f) => f.name),
+        // The specific place searched for (e.g. Tawang) — the itinerary is built around it.
+        inspirationLocations: (ctx.inspirationLocations ?? []).map((l) => ({ name: l.name, state: l.state })),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) return { error: data.error || "Something went wrong." };
+    return { plan: data.plan };
+  } catch (err) {
+    if ((err as Error).name === "AbortError") return {};
+    return { error: "Network error. Please try again." };
+  }
+}
+
+function AdjustTripBar({
+  request, context, onRegenerate,
 }: {
-  form: FormState;
-  setForm: React.Dispatch<React.SetStateAction<FormState>>;
-  onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
-  error: string;
+  request: TripRequest;
+  context: TripContext;
+  onRegenerate: (req: TripRequest) => void;
 }) {
-  const mood = MOOD_THEMES[form.destination] ?? MOOD_THEMES["Meghalaya"]!;
-  const [destIdx, setDestIdx] = useState(0);
-  const tripDays = form.startDate && form.endDate
-    ? differenceInCalendarDays(form.endDate, form.startDate) + 1
-    : form.startDate ? 1 : 5;
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<TripRequest>(request);
 
-  const isReady =
-    form.origin.trim() !== "" &&
-    form.startDate !== undefined &&
-    form.endDate   !== undefined &&
-    form.travelers >= 1 &&
-    form.vibes.length > 0;
+  const summary = [
+    request.place !== request.destination ? `${request.place}, ${request.destination}` : request.destination,
+    `From ${request.origin}`,
+    `${request.days} days`,
+    `${request.travelers} traveller${request.travelers !== 1 ? "s" : ""}`,
+    BUDGET_LEVELS.find((b) => b.key === request.budget)?.label ?? request.budget,
+    context.datesLabel ?? `${context.startDateFormatted} – ${context.endDateFormatted}`,
+  ];
 
-  function toggleVibe(v: string) {
-    setForm((prev) => ({
-      ...prev,
-      vibes: prev.vibes.includes(v) ? prev.vibes.filter((x) => x !== v) : [...prev.vibes, v],
-    }));
-  }
-
-  function selectTravelStyle(s: string) {
-    setForm((prev) => ({ ...prev, travelStyle: s }));
-  }
-
-  function handleTravelersChange(n: number) {
-    const travelStyle =
-      n === 1 ? "Private / Solo" :
-      n === 2 ? "Romantic / Couples" :
-      n === 3 ? "Family" :
-               "Group";
-    setForm((prev) => ({ ...prev, travelers: n, travelStyle }));
-  }
+  const field = "w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[15px] text-ink focus:outline-2 focus:outline-brand";
 
   return (
-    <div>
-
-      {/* ── Cinematic Hero ── */}
-      <section className="relative overflow-hidden">
-
-        {/* ── Atmospheric background layers ── */}
-
-        {/* Base: deep warm night */}
-        <div
-          className="absolute inset-0"
-          style={{ background: "linear-gradient(175deg, #090401 0%, #130800 28%, #1C0D02 58%, #080300 100%)" }}
-        />
-
-        {/* Primary amber atmosphere — large warm orb */}
-        <div
-          className="absolute top-[-14%] left-[4%] w-[960px] h-[760px] rounded-full pointer-events-none"
-          style={{ background: "radial-gradient(circle, rgba(175,88,12,0.65) 0%, transparent 58%)", filter: "blur(100px)" }}
-        />
-
-        {/* Warm amber cloud — upper right */}
-        <div
-          className="absolute top-[0%] right-[-10%] w-[680px] h-[560px] rounded-full pointer-events-none"
-          style={{ background: "radial-gradient(circle, rgba(145,62,8,0.45) 0%, transparent 62%)", filter: "blur(88px)" }}
-        />
-
-        {/* Warm reddish-brown — left depth */}
-        <div
-          className="absolute top-[18%] left-[-14%] w-[540px] h-[440px] rounded-full pointer-events-none"
-          style={{ background: "radial-gradient(circle, rgba(100,42,8,0.40) 0%, transparent 65%)", filter: "blur(92px)" }}
-        />
-
-        {/* Warm mist band — mid vertical */}
-        <div
-          className="absolute top-[44%] inset-x-0 h-[300px] pointer-events-none"
-          style={{ background: "radial-gradient(ellipse 78% 100% at 50% 50%, rgba(130,58,10,0.20) 0%, transparent 100%)", filter: "blur(48px)" }}
-        />
-
-        {/* Animated warm mist — layer 1 */}
-        <motion.div
-          className="absolute bottom-[20%] inset-x-0 h-[220px] pointer-events-none"
-          style={{ background: "radial-gradient(ellipse 82% 100% at 32% 78%, rgba(155,72,12,0.25) 0%, transparent 72%)" }}
-          animate={{ x: [0, 32, 0], opacity: [0.22, 0.32, 0.22] }}
-          transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
-        />
-
-        {/* Animated warm mist — layer 2 counter-drift */}
-        <motion.div
-          className="absolute bottom-[28%] inset-x-0 h-[190px] pointer-events-none"
-          style={{ background: "radial-gradient(ellipse 68% 100% at 62% 68%, rgba(120,52,8,0.20) 0%, transparent 72%)" }}
-          animate={{ x: [0, -24, 0], opacity: [0.16, 0.26, 0.16] }}
-          transition={{ duration: 23, repeat: Infinity, ease: "easeInOut", delay: 5 }}
-        />
-
-        {/* Warm cloud pulse */}
-        <motion.div
-          className="absolute top-[6%] inset-x-0 h-[170px] pointer-events-none"
-          style={{ background: "radial-gradient(ellipse 58% 100% at 50% 0%, rgba(100,45,8,0.14) 0%, transparent 100%)" }}
-          animate={{ opacity: [0.10, 0.20, 0.10] }}
-          transition={{ duration: 15, repeat: Infinity, ease: "easeInOut", delay: 2 }}
-        />
-
-        {/* SVG Terrain — warm brown tones */}
-        <svg
-          className="absolute bottom-0 left-0 w-full"
-          viewBox="0 0 1400 320"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M0,172 L52,132 L108,155 L168,117 L232,140 L308,106 L386,126 L464,100 L544,120 L624,96 L704,113 L784,104 L864,115 L944,107 L1024,117 L1104,106 L1184,114 L1260,104 L1352,109 L1400,106 L1400,320 L0,320 Z"
-            fill="rgba(44,22,8,0.54)"
-          />
-          <path
-            d="M0,202 Q116,170 236,186 Q356,156 476,175 Q596,161 716,179 Q836,166 956,181 Q1076,169 1196,179 Q1300,175 1400,181 L1400,320 L0,320 Z"
-            fill="rgba(28,12,4,0.74)"
-          />
-          <path
-            d="M0,246 Q145,208 292,228 Q448,202 598,222 Q745,209 895,227 Q1048,214 1198,229 Q1302,223 1400,231 L1400,320 L0,320 Z"
-            fill="rgba(16,8,2,0.89)"
-          />
-          <path
-            d="M-50,312 Q180,298 338,306 Q498,308 618,299 Q738,290 876,300 Q1018,305 1158,296 Q1278,292 1452,300"
-            stroke="rgba(255,200,120,0.04)" strokeWidth="2.5" fill="none" strokeLinecap="round"
-          />
-          <path
-            d="M0,287 Q350,273 700,279 Q1050,274 1400,281 L1400,320 L0,320 Z"
-            fill="rgba(8,4,1,0.97)"
-          />
-        </svg>
-
-        {/* Film grain overlay */}
-        <svg
-          className="absolute inset-0 w-full h-full pointer-events-none opacity-[0.028]"
-          style={{ mixBlendMode: "overlay" }}
-          aria-hidden="true"
-        >
-          <filter id="hero-noise">
-            <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" stitchTiles="stitch" />
-            <feColorMatrix type="saturate" values="0" />
-          </filter>
-          <rect width="100%" height="100%" filter="url(#hero-noise)" />
-        </svg>
-
-        {/* Text readability gradient */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{ background: "linear-gradient(180deg, rgba(0,0,0,0.20) 0%, rgba(0,0,0,0.08) 22%, rgba(0,0,0,0.36) 58%, rgba(0,0,0,0.75) 84%, rgba(0,0,0,0.92) 100%)" }}
-        />
-
-        {/* Edge vignette */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{ background: "radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.30) 100%)" }}
-        />
-
-        {/* ── Main Content ── */}
-        <div className="relative z-10 w-full px-5 sm:px-8">
-              <motion.div
-                initial={{ opacity: 0, y: 22 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.42, ease: [0.25, 0.46, 0.45, 0.94] }}
-                className="pt-28 pb-16 md:pt-32 md:pb-20"
-              >
-                <div className="max-w-5xl mx-auto text-center mb-10">
-                  <h2 className="text-[1.7rem] sm:text-[2.6rem] font-bold text-white tracking-[-0.025em] mb-2.5">
-                    Rhinotrek Planner
-                  </h2>
-                  <p className="text-[0.9rem] text-white/38 font-light max-w-sm mx-auto">
-                    Build a realistic Northeast India journey from your dates, budget and travel style.
-                  </p>
-                </div>
-
-          {/* ── Planner Card ── */}
-          <div
-            id="planner"
-            className="scroll-mt-20 mx-auto"
-            style={{ width: "min(92vw, 1100px)" }}
+    <section aria-label="Trip details" className="print-hide border-b border-line bg-surface">
+      <div className="mx-auto max-w-[1280px] px-5 sm:px-8 lg:px-12 py-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <ul className="flex flex-wrap gap-2" aria-label="Trip assumptions">
+            {summary.map((s) => (
+              <li key={s} className="rounded-full bg-sage/70 px-3 py-1.5 text-[13px] text-ink">{s}</li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={() => { setDraft(request); setOpen((o) => !o); }}
+            aria-expanded={open}
+            className="self-start sm:self-auto shrink-0 rounded-full border border-brand px-4 py-2 text-[14px] font-medium text-brand hover:bg-brand hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
-            <motion.div
-              initial={{ opacity: 0, y: 36 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.78, delay: 0.68, ease: [0.25, 0.46, 0.45, 0.94] }}
+            {open ? "Close" : "Adjust trip"}
+          </button>
+        </div>
+        {!open && context.flexibleDates && (
+          <p className="mt-2 text-[12.5px] text-ink-muted">
+            Created with default details. Add your dates, group size and budget for a more accurate plan.
+          </p>
+        )}
+
+        {open && (
+          <form
+            className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end"
+            onSubmit={(e) => { e.preventDefault(); setOpen(false); onRegenerate(draft); }}
+          >
+            <label className="block">
+              <span className="mb-1.5 block text-[13px] text-ink-muted">Start date (optional)</span>
+              <input
+                type="date"
+                className={field}
+                value={draft.startDate ?? ""}
+                min={format(new Date(), "yyyy-MM-dd")}
+                onChange={(e) => setDraft({ ...draft, startDate: e.target.value || undefined })}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-[13px] text-ink-muted">Trip length</span>
+              <select className={field} value={draft.days} onChange={(e) => setDraft({ ...draft, days: Number(e.target.value) })}>
+                {Array.from({ length: 13 }, (_, i) => i + 2).map((d) => <option key={d} value={d}>{d} days</option>)}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-[13px] text-ink-muted">Travellers</span>
+              <select className={field} value={draft.travelers} onChange={(e) => setDraft({ ...draft, travelers: Number(e.target.value) })}>
+                {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} {n === 1 ? "traveller" : "travellers"}</option>)}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-[13px] text-ink-muted">Budget</span>
+              <select className={field} value={draft.budget} onChange={(e) => setDraft({ ...draft, budget: e.target.value as BudgetKey })}>
+                {BUDGET_LEVELS.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
+              </select>
+            </label>
+            <button
+              type="submit"
+              className="rounded-full bg-brand px-6 py-3 text-[15px] font-semibold text-white hover:bg-brand-hover transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             >
-              <form
-                onSubmit={onSubmit}
-                noValidate
-                className="rounded-[32px] border border-white/38 p-8 md:p-10"
-                style={{
-                  background: "rgba(255,255,255,0.86)",
-                  backdropFilter: "blur(32px)",
-                  WebkitBackdropFilter: "blur(32px)",
-                  boxShadow: `${mood.formGlow}, inset 0 1px 0 rgba(255,255,255,0.92)`,
-                  transition: "box-shadow 0.6s ease",
-                } as React.CSSProperties}
-              >
-                <div className="mb-9">
-                  <p className="text-[9px] font-bold text-[#6B7280]/40 uppercase tracking-[0.22em] mb-2.5">
-                    Let yourself be inspired
-                  </p>
-                  <p className="text-[1.3rem] font-bold text-[#1C2333] tracking-[-0.02em] leading-tight mb-1.5">
-                    Where would you like to go?
-                  </p>
-                  <p className="text-[13px] text-[#9CA3AF] font-light leading-snug">
-                    Tell us your dream — we&apos;ll design the rest.
-                  </p>
-                </div>
-
-                {/* Row 1: Destination Carousel */}
-                <div className="flex flex-col gap-3 mb-9">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-baseline gap-3">
-                      <label className="text-[10px] font-bold text-[#6B7280]/56 uppercase tracking-[0.14em]">Destination</label>
-                      <motion.span
-                        key={form.destination}
-                        initial={{ opacity: 0, x: -4 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.3 }}
-                        className="text-[9px] font-semibold uppercase tracking-[0.16em]"
-                        style={{ color: mood.accentColor }}
-                      >
-                        {form.destination}
-                      </motion.span>
-                    </div>
-                    {/* Prev / Next arrows */}
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const prev = Math.max(0, destIdx - 1);
-                          setDestIdx(prev);
-                          setForm(f => ({ ...f, destination: DESTINATIONS[prev]!.name }));
-                        }}
-                        disabled={destIdx === 0}
-                        className="w-8 h-8 rounded-full border border-[#DDE8F7] bg-white flex items-center justify-center transition-opacity disabled:opacity-25 hover:border-[#2551CC]/40 hover:bg-[#EEF3FB]"
-                      >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1C2333" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M15 18l-6-6 6-6"/>
-                        </svg>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = Math.min(DESTINATIONS.length - 1, destIdx + 1);
-                          setDestIdx(next);
-                          setForm(f => ({ ...f, destination: DESTINATIONS[next]!.name }));
-                        }}
-                        disabled={destIdx === DESTINATIONS.length - 1}
-                        className="w-8 h-8 rounded-full border border-[#DDE8F7] bg-white flex items-center justify-center transition-opacity disabled:opacity-25 hover:border-[#2551CC]/40 hover:bg-[#EEF3FB]"
-                      >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1C2333" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M9 18l6-6-6-6"/>
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Carousel viewport */}
-                  <div className="overflow-hidden rounded-2xl">
-                    <div
-                      className="flex gap-3 transition-transform duration-500"
-                      style={{
-                        transform: `translateX(calc(-${destIdx} * (80% + 12px)))`,
-                        transitionTimingFunction: "cubic-bezier(0.25, 1, 0.5, 1)",
-                      }}
-                    >
-                      {DESTINATIONS.map((d) => {
-                        const isSelected = form.destination === d.name;
-                        return (
-                          <button
-                            key={d.name}
-                            type="button"
-                            onClick={() => {
-                              if (!d.active) return;
-                              setForm(f => ({ ...f, destination: d.name }));
-                            }}
-                            className={`relative flex-shrink-0 rounded-2xl overflow-hidden focus:outline-none group transition-shadow duration-200${isSelected ? " shadow-[0_6px_28px_rgba(255,56,92,0.42)]" : " hover:shadow-[0_4px_18px_rgba(0,0,0,0.22)]"}`}
-                            style={{ width: "80%", height: 200, cursor: d.active ? "pointer" : "default" }}
-                          >
-                            {/* Image */}
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={d.img}
-                              alt={d.name}
-                              loading="lazy"
-                              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                              onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-                            />
-
-                            {/* Gradient overlay */}
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-
-                            {/* Inactive dim */}
-                            {!d.active && (
-                              <div className="absolute inset-0 bg-black/30" />
-                            )}
-
-                            {/* Selected: rose tint overlay */}
-                            {isSelected && (
-                              <div className="absolute inset-0 bg-[#FF385C]/10 pointer-events-none" />
-                            )}
-
-                            {/* Selected ring */}
-                            {isSelected && (
-                              <div
-                                className="absolute inset-0 rounded-2xl pointer-events-none"
-                                style={{ boxShadow: "inset 0 0 0 2.5px #FF385C" }}
-                              />
-                            )}
-
-                            {/* Card text */}
-                            <div className="absolute bottom-0 left-0 right-0 p-5 flex items-end justify-between">
-                              <div>
-                                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/55 mb-1">
-                                  {d.subtitle}
-                                </p>
-                                <p className="text-[1.3rem] font-bold text-white leading-none tracking-tight">
-                                  {d.short}
-                                </p>
-                              </div>
-                              {!d.active && (
-                                <span className="text-[10px] font-bold bg-white/15 backdrop-blur-sm text-white px-3 py-1.5 rounded-full border border-white/20 leading-none">
-                                  Soon
-                                </span>
-                              )}
-                              {isSelected && d.active && (
-                                <div className="w-6 h-6 rounded-full flex items-center justify-center bg-[#FF385C]">
-                                  <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
-                                    <path d="M2 5.5l2.5 2.5 4.5-4.5" stroke="white" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"/>
-                                  </svg>
-                                </div>
-                              )}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Row 2: From */}
-                <div className="flex flex-col gap-2.5 mb-9">
-                  <label className="text-[10px] font-bold text-[#6B7280]/56 uppercase tracking-[0.14em]">From</label>
-                  <input
-                    type="text"
-                    placeholder="Your city — Delhi, Bangalore, Kolkata..."
-                    value={form.origin}
-                    onChange={(e) => setForm({ ...form, origin: e.target.value })}
-                    className="rounded-2xl border border-[#DDE8F7] bg-white/70 px-5 py-4 text-sm text-[#1C2333] placeholder-[#A8B5C8] outline-none focus:border-[#2551CC] focus:ring-2 focus:ring-[#2551CC]/10 transition"
-                  />
-                </div>
-
-                {/* Row 2: Travel Dates */}
-                <div className="mb-9">
-                  <div className="flex flex-col gap-2.5">
-                    <label className="text-[10px] font-bold text-[#6B7280]/56 uppercase tracking-[0.14em]">Travel Dates</label>
-                    <DateRangePicker
-                      value={form.startDate ? { from: form.startDate, to: form.endDate } : undefined}
-                      onChange={(range: DateRange | undefined) =>
-                        setForm((prev) => ({ ...prev, startDate: range?.from, endDate: range?.to }))
-                      }
-                    />
-                  </div>
-                </div>
-
-                {/* Season Snippet */}
-                {form.startDate && (
-                  <div className="mb-9">
-                    <SeasonSnippet
-                      destination={form.destination}
-                      startDate={form.startDate}
-                      moodBorder={mood.cardBorder}
-                      moodBg={`${mood.accentLight}99`}
-                    />
-                  </div>
-                )}
-
-                <Divider />
-
-                {/* Estimate Your Budget */}
-                <div className="mb-9">
-                  <TripBudgetEstimator
-                    travelers={form.travelers}
-                    days={tripDays}
-                    onTravelersChange={handleTravelersChange}
-                    selectedBudgetId={form.budget.toLowerCase()}
-                    onBudgetSelect={(id) =>
-                      setForm({ ...form, budget: id.charAt(0).toUpperCase() + id.slice(1) })
-                    }
-                  />
-                </div>
-
-                <Divider />
-
-                {/* Travel Mood */}
-                <div className="flex flex-col gap-3.5">
-                  <label className="text-[10px] font-bold text-[#6B7280]/56 uppercase tracking-[0.14em]">Travel Mood</label>
-                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
-                    {VIBES.map((v) => {
-                      const selected = form.vibes.includes(v.label);
-                      return (
-                        <button
-                          key={v.label}
-                          type="button"
-                          onClick={() => toggleVibe(v.label)}
-                          className="flex flex-col gap-2 text-left group focus:outline-none"
-                        >
-                          {/* Image */}
-                          <div className={`relative w-full aspect-square rounded-xl overflow-hidden transition-shadow duration-200${selected ? " shadow-[0_4px_18px_rgba(255,56,92,0.32)]" : ""}`}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={v.img}
-                              alt={v.label}
-                              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                            />
-                            {/* Selected: accent overlay + checkmark */}
-                            {selected && (
-                              <div className="absolute inset-0 bg-[#FF385C]/28 flex items-end justify-end p-2">
-                                <div className="w-5 h-5 rounded-full bg-white flex items-center justify-center shadow-sm">
-                                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-                                    <path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="#FF385C" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"/>
-                                  </svg>
-                                </div>
-                              </div>
-                            )}
-                            {/* Hover: subtle dark overlay */}
-                            {!selected && (
-                              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/12 transition-colors duration-200" />
-                            )}
-                            {/* Selected border ring */}
-                            {selected && (
-                              <div className="absolute inset-0 rounded-xl ring-2 ring-[#FF385C] ring-inset" />
-                            )}
-                          </div>
-                          {/* Label */}
-                          <span
-                            className="text-[12.5px] font-medium leading-none transition-colors"
-                            style={{ color: selected ? "#FF385C" : "#1C2333" }}
-                          >
-                            {v.label}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Travel Style */}
-                <div className="flex flex-col gap-3.5 mt-6">
-                  <label className="text-[10px] font-bold text-[#6B7280]/56 uppercase tracking-[0.14em]">Travel Style</label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {TRAVEL_STYLES.map((s) => {
-                      const selected = form.travelStyle === s.label;
-                      return (
-                        <button
-                          key={s.label}
-                          type="button"
-                          onClick={() => selectTravelStyle(s.label)}
-                          className="flex flex-col gap-2 text-left group focus:outline-none"
-                        >
-                          {/* Image */}
-                          <div className={`relative w-full aspect-square rounded-xl overflow-hidden transition-shadow duration-200${selected ? " shadow-[0_4px_18px_rgba(255,56,92,0.32)]" : ""}`}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={s.img}
-                              alt={s.label}
-                              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                            />
-                            {/* Selected: accent overlay + checkmark */}
-                            {selected && (
-                              <div className="absolute inset-0 bg-[#FF385C]/28 flex items-end justify-end p-2">
-                                <div className="w-5 h-5 rounded-full bg-white flex items-center justify-center shadow-sm">
-                                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-                                    <path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="#FF385C" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"/>
-                                  </svg>
-                                </div>
-                              </div>
-                            )}
-                            {/* Hover: subtle dark overlay */}
-                            {!selected && (
-                              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/12 transition-colors duration-200" />
-                            )}
-                            {/* Selected border ring */}
-                            {selected && (
-                              <div className="absolute inset-0 rounded-xl ring-2 ring-[#FF385C] ring-inset" />
-                            )}
-                          </div>
-                          {/* Label */}
-                          <span
-                            className="text-[12.5px] font-medium leading-none transition-colors"
-                            style={{ color: selected ? "#FF385C" : "#1C2333" }}
-                          >
-                            {s.label}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {error && <p className="mt-5 text-sm text-red-500">{error}</p>}
-
-                <button
-                  type="submit"
-                  className={`mt-10 w-full rounded-2xl text-white py-4 text-base font-semibold active:scale-[0.99] transition-all duration-200 tracking-wide ${isReady ? "bg-[#FF385C] hover:bg-[#E0314F] hover:shadow-[0_6px_24px_rgba(255,56,92,0.38)] cta-ready cursor-pointer" : "bg-[#FF7A91] cursor-not-allowed"}`}
-                >
-                  Generate My Trip →
-                </button>
-
-              </form>
-            </motion.div>
-          </div>
-
-              </motion.div>
-        </div>
-
-      </section>
-
-      {/* ── Reality Layer ── */}
-      <section id="how-it-works" className="bg-[#F2EDE8] py-28 px-6 scroll-mt-20">
-        <div className="max-w-5xl mx-auto">
-          <div className="mb-16">
-            <p className="text-[10px] font-bold text-[#B07840]/70 uppercase tracking-[0.22em] mb-4">The Rhinotrek Difference</p>
-            <h2 className="text-[2.2rem] sm:text-[2.8rem] font-bold text-[#2D1500] leading-[1.08] tracking-[-0.02em]">
-              No impossible itineraries.
-            </h2>
-            <p className="text-[1rem] text-[#8C6644] mt-4 max-w-lg leading-relaxed">
-              Real routes. Real conditions. Better trips.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-14">
-            {[
-              {
-                num: "01",
-                label: "Realistic Routes",
-                desc: "No impossible itineraries. Every route follows real Northeast travel patterns — road conditions, shared transport and actual journey times.",
-              },
-              {
-                num: "02",
-                label: "Local Intelligence",
-                desc: "Seasonal caveats, permit requirements and road closures are baked into every plan — not mentioned as an afterthought.",
-              },
-              {
-                num: "03",
-                label: "Budget Transparency",
-                desc: "Trips matched to what you actually want to spend, with honest per-person estimates across transport, stays and food.",
-              },
-            ].map(({ num, label, desc }, i) => (
-              <motion.div
-                key={label}
-                initial={{ opacity: 0, y: 18 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-40px" }}
-                transition={{ duration: 0.52, ease: [0.25, 0.46, 0.45, 0.94], delay: i * 0.10 }}
-                className="flex flex-col gap-4"
-              >
-                <span className="text-[11px] font-bold text-[#B07840]/50 tracking-[0.22em] uppercase">{num}</span>
-                <div className="w-8 h-px bg-[#D4B090]" />
-                <h3 className="text-[16px] font-bold text-[#2D1500] leading-snug tracking-tight">{label}</h3>
-                <p className="text-[0.9rem] text-[#6B7280] leading-relaxed">{desc}</p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── About ── */}
-      <section id="about" className="relative bg-[#F4EFE9] py-28 px-6 scroll-mt-20 overflow-hidden">
-
-        {/* Atmospheric background layers */}
-        <div className="absolute inset-0 pointer-events-none select-none">
-          {/* Warm amber glow — upper right */}
-          <div className="absolute -top-32 -right-32 w-[560px] h-[560px] rounded-full" style={{ background: "radial-gradient(circle, rgba(184,142,90,0.14) 0%, transparent 62%)" }} />
-          {/* Soft sage mist — lower left */}
-          <div className="absolute -bottom-20 -left-20 w-[420px] h-[420px] rounded-full" style={{ background: "radial-gradient(circle, rgba(140,158,140,0.10) 0%, transparent 62%)" }} />
-          {/* Topographic contour lines */}
-          <div
-            className="absolute inset-0 opacity-[0.028]"
-            style={{ backgroundImage: "repeating-linear-gradient(-52deg, transparent, transparent 44px, #7A6248 44px, #7A6248 45px)" }}
-          />
-        </div>
-
-        <div className="relative max-w-5xl mx-auto">
-
-          {/* Editorial header */}
-          <motion.div
-            initial={{ opacity: 0, y: 28 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-40px" }}
-            transition={{ duration: 0.64, ease: [0.25, 0.46, 0.45, 0.94] }}
-            className="mb-16 text-center mx-auto max-w-3xl"
-          >
-            <span className="inline-block text-[10px] font-bold uppercase tracking-[0.26em] text-[#A8896C] mb-6">
-              About Rhinotrek
-            </span>
-            <h2 className="text-[2.2rem] sm:text-[3rem] font-bold text-[#1C2333] tracking-[-0.03em] leading-[1.07] mb-6">
-              Reality-based itineraries with weather, permits, road intelligence and local travel knowledge.
-            </h2>
-            <p className="text-[#5A6270] text-[1.05rem] leading-[1.82]">
-              Northeast India is genuinely different. Roads close with three days of rain. Permits take 48 hours. Festivals shift the entire logistics of a region. Most travel tools treat it like any other destination — we don't.
-            </p>
-          </motion.div>
-
-          {/* Proof cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
-            {[
-              {
-                icon: "road",
-                label: "Route Intelligence",
-                body: "Every route is verified against real road conditions — closures, monsoon cuts, and alternative tracks included.",
-                delay: 0,
-              },
-              {
-                icon: "permit",
-                label: "Permit Logic",
-                body: "Inner-line and restricted-area requirements are updated each season so you never arrive unprepared.",
-                delay: 0.10,
-              },
-              {
-                icon: "wallet",
-                label: "Budget Reality",
-                body: "Cost estimates come from travellers who have actually been — not generic platform averages.",
-                delay: 0.20,
-              },
-            ].map((card) => (
-              <motion.div
-                key={card.label}
-                initial={{ opacity: 0, y: 22 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-20px" }}
-                transition={{ duration: 0.52, ease: [0.25, 0.46, 0.45, 0.94], delay: card.delay }}
-                whileHover={{ y: -5, transition: { duration: 0.22, ease: "easeOut" } }}
-                className="flex flex-col gap-6 bg-white/58 backdrop-blur-[10px] rounded-[28px] border border-white/75 px-7 py-7 shadow-[0_2px_20px_rgba(0,0,0,0.052)] hover:shadow-[0_12px_40px_rgba(0,0,0,0.095)] transition-shadow duration-300"
-              >
-                {/* Icon badge */}
-                <div
-                  className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
-                  style={{ background: "rgba(168,137,108,0.13)", border: "1px solid rgba(168,137,108,0.18)" }}
-                >
-                  <InlineIcon name={card.icon} size={18} strokeWidth={1.55} color="#A8896C" />
-                </div>
-
-                {/* Text */}
-                <div className="flex flex-col gap-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#A8896C]">{card.label}</p>
-                  <p className="text-[14px] text-[#3D4654] leading-[1.7]">{card.body}</p>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-
-          {/* Independence note */}
-          <motion.p
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.7, delay: 0.38 }}
-            className="mt-14 text-[#C4B5A0] text-[12.5px] text-center tracking-wide"
-          >
-            Rhinotrek is a small independent tool. No sponsored listings. No paid placements.
-          </motion.p>
-
-        </div>
-      </section>
-
-    </div>
+              Regenerate trip
+            </button>
+          </form>
+        )}
+      </div>
+    </section>
   );
 }
 
 /* ─── Root component ──────────────────────────────────────── */
 
-export default function TripPlannerForm() {
-  const [form, setForm]               = useState<FormState>(INITIAL);
-  const [loading, setLoading]         = useState(false);
+/**
+ * Generates a trip as soon as it mounts, from the homepage search
+ * (origin + destination) plus stated defaults. The results are the
+ * existing Journey Dossier; "Adjust trip" regenerates with new details.
+ */
+export default function TripPlannerForm({ initialRequest }: { initialRequest: TripRequest }) {
+  const router = useRouter();
+  const [request, setRequest]         = useState<TripRequest>(initialRequest);
+  const [tripContext, setTripContext] = useState<TripContext>(() => buildContext(initialRequest));
+  const [loading, setLoading]         = useState(true);
   const [plan, setPlan]               = useState<TripPlan | null>(null);
-  const [tripContext, setTripContext]  = useState<TripContext | null>(null);
   const [error, setError]             = useState("");
   const [rhyeOpen, setRhyeOpen]       = useState(false);
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!form.origin.trim()) { setError("Please enter your origin city."); return; }
-    if (!form.startDate)     { setError("Please select your travel dates."); return; }
-    if (!form.budget)        { setError("Please select a budget.");          return; }
+  // First generation on mount. Aborted on unmount (incl. React dev double-mount),
+  // so only one request's result is ever applied.
+  useEffect(() => {
+    const controller = new AbortController();
+    requestPlan(initialRequest, buildContext(initialRequest), controller.signal).then((r) => {
+      if (controller.signal.aborted) return;
+      if (r.plan) setPlan(r.plan);
+      if (r.error) setError(r.error);
+      setLoading(false);
+    });
+    return () => controller.abort();
+  }, [initialRequest]);
 
-    const tripDays = form.endDate
-      ? differenceInCalendarDays(form.endDate, form.startDate) + 1
-      : 1;
-
-    const month = form.startDate.getMonth() + 1;
-    const context: TripContext = {
-      days:               tripDays,
-      travelers:          form.travelers,
-      origin:             form.origin,
-      destination:        form.destination,
-      startDateFormatted: format(form.startDate, "d MMM yyyy"),
-      endDateFormatted:   form.endDate ? format(form.endDate, "d MMM yyyy") : format(form.startDate, "d MMM yyyy"),
-      month,
-      budget:    computeBudget(form.budget as BudgetTier, tripDays, form.travelers, form.destination),
-      season:    getSeasonData(form.destination, month),
-      permit:    PERMIT_INFO[form.destination] ?? PERMIT_INFO["Meghalaya"],
-      festivals: getFestivals(form.destination, month),
-      travelStyle: form.travelStyle,
-    };
-
-    const computedBudget = context.budget;
-
+  async function regenerate(next: TripRequest) {
+    const ctx = buildContext(next);
+    setRequest(next);
+    setTripContext(ctx);
+    setPlan(null);
     setError("");
     setLoading(true);
-    setPlan(null);
-    setTripContext(context);
-
-    try {
-      const budgetMeta = BUDGET_LEVELS.find((l) => l.key === form.budget);
-      const res = await fetch("/api/plan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          origin:         form.origin.trim(),
-          destination:    form.destination,
-          startDate:      format(form.startDate, "yyyy-MM-dd"),
-          endDate:        form.endDate ? format(form.endDate, "yyyy-MM-dd") : format(form.startDate, "yyyy-MM-dd"),
-          days:           tripDays,
-          budget:         form.budget,
-          vibes:          form.vibes,
-          travelStyle:    form.travelStyle,
-          travelers:      form.travelers,
-          budgetTier:     budgetMeta?.budgetTier,
-          budgetStyle:    budgetMeta?.budgetStyle,
-          budgetRange:    computedBudget.formatted,
-          seasonName:     context.season?.name ?? "",
-          seasonNote:     context.season ? `${context.season.weather}. ${context.season.roads}` : "",
-          permitRequired: context.permit.required,
-          permitName:     context.permit.name,
-          festivals:      context.festivals.map((f) => f.name),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error || "Something went wrong."); return; }
-      setPlan(data.plan);
-    } catch {
-      setError("Network error. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+    window.scrollTo({ top: 0 });
+    // Keep the URL in step so a refresh or shared link reproduces this trip.
+    const params = new URLSearchParams({ from: next.origin, to: next.place, days: String(next.days), travellers: String(next.travelers), budget: next.budget });
+    if (next.startDate) params.set("start", next.startDate);
+    window.history.replaceState(null, "", `/plan?${params.toString()}`);
+    const r = await requestPlan(next, ctx);
+    if (r.plan) setPlan(r.plan);
+    if (r.error) setError(r.error);
+    setLoading(false);
   }
 
-  function handleReset() {
-    setPlan(null);
-    setTripContext(null);
-    setForm(INITIAL);
-  }
-
-  const rhyeTripContext: Record<string, unknown> = plan && tripContext ? {
+  const rhyeTripContext: Record<string, unknown> = plan ? {
     destination:  tripContext.destination,
     origin:       tripContext.origin,
-    dates:        `${tripContext.startDateFormatted} – ${tripContext.endDateFormatted}`,
+    dates:        tripContext.datesLabel ?? `${tripContext.startDateFormatted} – ${tripContext.endDateFormatted}`,
     days:         tripContext.days,
     travelers:    tripContext.travelers,
     travelStyle:  tripContext.travelStyle,
@@ -2724,26 +2005,44 @@ export default function TripPlannerForm() {
     stay:         plan.stay,
     itinerary:    plan.itinerary,
     realityCheck: plan.realityCheck,
-    inspirationLocations: tripContext.inspirationLocations?.map((l) => l.name),
+    mustVisit:    tripContext.inspirationLocations?.map((l) => l.name),
   } : {};
 
   return (
     <>
-      {loading
-        ? <LoadingState />
-        : plan
-        ? <TripResults plan={plan} context={tripContext} onReset={handleReset} onAskRhye={() => setRhyeOpen(true)} />
-        : <HomePage
-            form={form}
-            setForm={setForm}
-            onSubmit={handleSubmit}
-            error={error}
-          />
-      }
+      {loading ? (
+        <LoadingState origin={request.origin} place={request.place} />
+      ) : error || !plan ? (
+        <div className="mx-auto max-w-md px-5 pt-20 pb-28 text-center" role="alert">
+          <h1 className="text-[1.5rem] font-bold text-ink">We couldn&apos;t create this trip</h1>
+          <p className="mt-2 text-[15px] text-ink-muted">{error || "Something went wrong."}</p>
+          <div className="mt-7 flex justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => regenerate(request)}
+              className="rounded-full bg-brand px-6 py-3 text-[15px] font-semibold text-white hover:bg-brand-hover transition-colors"
+            >
+              Try again
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push("/")}
+              className="rounded-full border border-line px-6 py-3 text-[15px] font-medium text-ink hover:bg-sage transition-colors"
+            >
+              New search
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <AdjustTripBar key={JSON.stringify(request)} request={request} context={tripContext} onRegenerate={regenerate} />
+          <TripResults plan={plan} context={tripContext} onReset={() => router.push("/")} onAskRhye={() => setRhyeOpen(true)} />
+        </>
+      )}
 
-      {/* ── RHYE Floating Action Button ── */}
+      {/* ── RHYE Floating Action Button (results only) ── */}
       <AnimatePresence>
-        {!rhyeOpen && !loading && (
+        {plan && !rhyeOpen && !loading && (
           <motion.button
             key="rhye-fab"
             type="button"
@@ -2755,23 +2054,15 @@ export default function TripPlannerForm() {
             whileHover={{ scale: 1.08, y: -2 }}
             whileTap={{ scale: 0.95 }}
             aria-label="Ask RHYE"
-            className="fixed bottom-5 right-5 md:bottom-6 md:right-6 z-[55] w-14 h-14 rounded-full flex items-center justify-center select-none cursor-pointer"
-            style={{
-              background: "linear-gradient(135deg, #FF385C 0%, #D62B4B 100%)",
-              boxShadow: "0 4px 20px rgba(255,56,92,0.40), 0 2px 8px rgba(255,56,92,0.20), 0 1px 3px rgba(0,0,0,0.10)",
-            }}
+            className="print-hide fixed bottom-5 right-5 md:bottom-6 md:right-6 z-[55] w-14 h-14 rounded-full flex items-center justify-center select-none cursor-pointer bg-brand"
+            style={{ boxShadow: "0 4px 18px rgba(36,84,56,0.35), 0 1px 3px rgba(0,0,0,0.10)" }}
           >
             <RhinoIcon size={30} />
           </motion.button>
         )}
       </AnimatePresence>
 
-      {/* ── RHYE Chat Panel ── */}
-      <RhyeChat
-        open={rhyeOpen}
-        onClose={() => setRhyeOpen(false)}
-        tripContext={rhyeTripContext}
-      />
+      <RhyeChat open={rhyeOpen} onClose={() => setRhyeOpen(false)} tripContext={rhyeTripContext} />
     </>
   );
 }
