@@ -26,6 +26,20 @@ interface Props {
   onDaySelect: (day: number) => void;
 }
 
+/* ─── Basemap ─────────────────────────────────────────────── */
+
+/* CARTO raster basemaps need an API key (?key=…); without one, tiles show
+   an "API KEY REQUIRED" watermark. NEXT_PUBLIC_ values are inlined at build
+   time. If the key is missing the map still renders (watermarked). */
+const CARTO_API_KEY = process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim();
+const CARTO_POSITRON_URL =
+  "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png" +
+  (CARTO_API_KEY ? `?key=${encodeURIComponent(CARTO_API_KEY)}` : "");
+
+if (!CARTO_API_KEY && process.env.NODE_ENV !== "production") {
+  console.warn("JourneyMap: NEXT_PUBLIC_CARTO_API_KEY is not set; CARTO basemap tiles will show a watermark.");
+}
+
 /* ─── Custom marker icons ─────────────────────────────────── */
 
 function createMarkerIcon(label: string, isActive: boolean, isTransit: boolean): L.DivIcon {
@@ -151,9 +165,9 @@ export default function JourneyMap({ itinerary, activeDay, onDaySelect }: Props)
       scrollWheelZoom={false}
       style={{ height: "100%", width: "100%" }}
     >
-      {/* CartoDB Positron — soft, premium, no API key */}
+      {/* CARTO Positron basemap — key appended when configured */}
       <TileLayer
-        url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+        url={CARTO_POSITRON_URL}
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OSM</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank">CARTO</a>'
         maxZoom={19}
         subdomains="abcd"
