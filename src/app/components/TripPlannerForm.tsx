@@ -2528,16 +2528,15 @@ function HomePage({
               Where do you want to go?
             </h2>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               {
-                name: "Meghalaya",
+                name: "Meghalaya", featured: true,
                 tagline: "Living root bridges. Monsoon clouds. Clean air.",
                 places: "Shillong · Cherrapunji · Dawki",
                 mood: "Mist & Waterfalls",
                 base: "linear-gradient(145deg, #0C1A30 0%, #0F2244 50%, #0A1528 100%)",
                 glow: "rgba(20,80,160,0.35)",
-                badge: "Available Now", badgeStyle: "bg-[#2551CC]",
                 icon: "tree-pine" as const, iconColor: "#5D8B4A",
               },
               {
@@ -2547,7 +2546,6 @@ function HomePage({
                 mood: "Sunrise & Mountains",
                 base: "linear-gradient(145deg, #2A1A0A 0%, #4A2C14 50%, #381E0C 100%)",
                 glow: "rgba(180,90,20,0.32)",
-                badge: "Coming Soon", badgeStyle: "bg-white/8 border border-white/12",
                 icon: "mountain" as const, iconColor: "#B7791F",
               },
               {
@@ -2557,13 +2555,48 @@ function HomePage({
                 mood: "Snow & Silence",
                 base: "linear-gradient(145deg, #172030 0%, #213348 50%, #192838 100%)",
                 glow: "rgba(50,90,160,0.28)",
-                badge: "Coming Soon", badgeStyle: "bg-white/8 border border-white/12",
                 icon: "snowflake" as const, iconColor: "#5580B8",
+              },
+              {
+                name: "Assam",
+                tagline: "Kaziranga rhinos. Brahmaputra sunsets. Tea estates.",
+                places: "Guwahati · Kaziranga · Majuli",
+                mood: "Rivers & Wildlife",
+                base: "linear-gradient(145deg, #0F2016 0%, #18321F 50%, #102517 100%)",
+                glow: "rgba(60,140,70,0.28)",
+                icon: "leaf" as const, iconColor: "#6FA35A",
+              },
+              {
+                name: "Manipur",
+                tagline: "Floating phumdis on Loktak Lake. Ima Keithel market.",
+                places: "Imphal · Loktak · Moirang",
+                mood: "Lakes & Heritage",
+                base: "linear-gradient(145deg, #0B2226 0%, #12353A 50%, #0C272B 100%)",
+                glow: "rgba(30,140,150,0.28)",
+                icon: "waves" as const, iconColor: "#4FA8B0",
+              },
+              {
+                name: "Mizoram",
+                tagline: "Rolling blue hills. Bamboo forests. Quiet ridge towns.",
+                places: "Aizawl · Champhai · Reiek",
+                mood: "Hills & Calm",
+                base: "linear-gradient(145deg, #141A2E 0%, #1E2746 50%, #161D34 100%)",
+                glow: "rgba(80,100,190,0.28)",
+                icon: "mountain" as const, iconColor: "#7088C8",
+              },
+              {
+                name: "Nagaland",
+                tagline: "Hornbill Festival. Dzükou Valley. Naga heritage villages.",
+                places: "Kohima · Dzükou · Khonoma",
+                mood: "Festivals & Valleys",
+                base: "linear-gradient(145deg, #2A1010 0%, #431A16 50%, #321210 100%)",
+                glow: "rgba(190,70,40,0.30)",
+                icon: "flame" as const, iconColor: "#C8643C",
               },
             ].map((dest) => (
               <div
                 key={dest.name}
-                className="relative rounded-3xl overflow-hidden min-h-[340px] flex flex-col p-8"
+                className={`relative rounded-3xl overflow-hidden min-h-[340px] flex flex-col p-8 ${"featured" in dest && dest.featured ? "md:col-span-2 lg:col-span-2" : ""}`}
                 style={{ background: dest.base }}
               >
                 {/* Atmospheric glow */}
@@ -2577,8 +2610,8 @@ function HomePage({
                 </div>
                 {/* Content */}
                 <div className="relative z-10 flex flex-col h-full gap-4">
-                  <span className={`${dest.badgeStyle} text-white/85 text-[9px] font-bold px-3 py-1.5 rounded-full self-start tracking-[0.14em] uppercase backdrop-blur-sm`}>
-                    {dest.badge}
+                  <span className={`bg-[#2551CC] text-white/85 text-[9px] font-bold px-3 py-1.5 rounded-full self-start tracking-[0.14em] uppercase backdrop-blur-sm`}>
+                    Available Now
                   </span>
                   <div className="mt-auto">
                     <p className="text-[9px] font-bold text-white/28 uppercase tracking-[0.18em] mb-2">{dest.mood}</p>
