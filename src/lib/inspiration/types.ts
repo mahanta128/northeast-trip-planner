@@ -1,5 +1,6 @@
 /**
- * Shared data model for the "Import Inspiration" feature.
+ * Shared data model for extracted travel locations (originally built for
+ * the removed "Import Inspiration" feature).
  * Safe to import from both server (API routes) and client (components) code —
  * no side effects, no env access.
  */

@@ -1,8 +1,7 @@
 /**
  * Curated coordinate lookup for Northeast India travel spots + major Indian
- * origin cities. Shared by JourneyMap (itinerary route) and InspirationMap
- * (saved inspiration locations) so both draw from the same verified data —
- * no invented coordinates.
+ * origin cities. Used by JourneyMap (itinerary route) so it draws from
+ * verified data — no invented coordinates.
  */
 
 export const CITY_COORDS: Record<string, [number, number]> = {

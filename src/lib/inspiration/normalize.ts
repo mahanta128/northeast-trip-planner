@@ -1,5 +1,5 @@
 /**
- * The normalization layer of the Import Inspiration pipeline:
+ * The location normalization layer (originally the Import Inspiration pipeline):
  *
  *   Extraction  →  Candidate Locations  →  [ this file ]  →  User Review
  *                                           Normalization +

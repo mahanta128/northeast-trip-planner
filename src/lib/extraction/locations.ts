@@ -8,7 +8,7 @@ import {
 import { normalizeLocations, dedupeLocations, toInspirationLocation } from "@/lib/inspiration/normalize";
 
 /**
- * The extraction layer of the Import Inspiration pipeline:
+ * The location extraction layer (originally the Import Inspiration pipeline):
  *
  *   Screenshot / Notes / Manual  →  [ this file ]  →  Candidate Locations  →  Normalization (lib/inspiration/normalize.ts)
  *
@@ -17,6 +17,10 @@ import { normalizeLocations, dedupeLocations, toInspirationLocation } from "@/li
  * validation, ids, or dedup — see src/lib/inspiration/normalize.ts for that.
  * This is extraction, not itinerary generation: the prompts below are
  * separate from, and never touch, the Rhinotrek itinerary system prompt.
+ *
+ * Not currently wired to any route or UI: the "Import Inspiration" screen
+ * that used this was removed. Kept as a reusable building block for the
+ * Planner's wishlist field and for RHYE.
  */
 
 export class LocationExtractionError extends Error {
