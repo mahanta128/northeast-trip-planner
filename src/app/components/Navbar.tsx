@@ -45,15 +45,6 @@ export default function Navbar() {
           {/* Nav links */}
           <div className="flex items-center gap-7">
             <a
-              href="#destinations"
-              className="text-[14px] font-medium text-[#374151] hover:text-[#111827] transition-colors whitespace-nowrap flex items-center gap-1"
-            >
-              Destinations
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" className="opacity-40 mt-[1px] shrink-0">
-                <path d="M7 10l5 5 5-5z"/>
-              </svg>
-            </a>
-            <a
               href="#about"
               className="text-[14px] font-medium text-[#374151] hover:text-[#111827] transition-colors whitespace-nowrap"
             >
