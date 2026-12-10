@@ -7,7 +7,7 @@
  *
  * Abuse/cost controls: same-origin POSTs only, input length limits, cache-first,
  * one shared run per destination, per-IP and per-instance hourly caps on fresh
- * (paid) runs. The cache and limits are in-memory — see src/lib/intelligence/cache.ts.
+ * (paid) runs. Cache, run lock and limits use Upstash Redis when configured — see src/lib/intelligence/cache.ts.
  */
 import { RESEARCH_CONFIG } from "@/lib/intelligence/config";
 import { takeRateLimit } from "@/lib/intelligence/cache";
@@ -36,7 +36,7 @@ function sameOrigin(req: Request): boolean {
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const { coverage, result } = lookupCachedResearch(url.searchParams.get("destination"), url.searchParams.get("state") ?? undefined);
+  const { coverage, result } = await lookupCachedResearch(url.searchParams.get("destination"), url.searchParams.get("state") ?? undefined);
   return json({ coverage, result });
 }
 
@@ -66,9 +66,9 @@ export async function POST(req: Request) {
         state: body.state,
         provider: () => new OpenAIResearchProvider(),
         onStage: (stage) => send({ type: "stage", stage }),
-        allowFreshRun: () =>
-          takeRateLimit(`ip:${ip}`, RESEARCH_CONFIG.rateLimit.perIpPerHour) &&
-          takeRateLimit("global", RESEARCH_CONFIG.rateLimit.globalPerHour),
+        allowFreshRun: async () =>
+          (await takeRateLimit(`ip:${ip}`, RESEARCH_CONFIG.rateLimit.perIpPerHour)) &&
+          (await takeRateLimit("global", RESEARCH_CONFIG.rateLimit.globalPerHour)),
       });
       if (outcome.ok) send({ type: "result", result: outcome.result, cached: outcome.cached });
       else send({ type: "error", error: outcome.error, code: outcome.code });

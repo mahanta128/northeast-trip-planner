@@ -38,7 +38,7 @@ export interface ResearchProvider {
   extract(input: { destination: string; state: string; today: string; notes: string; sources: RawSourceInput[] }, signal: AbortSignal): Promise<unknown>;
 }
 
-export type ResearchErrorCode = "not_configured" | "provider_error" | "timeout" | "bad_output" | "rate_limited";
+export type ResearchErrorCode = "not_configured" | "provider_error" | "timeout" | "bad_output" | "rate_limited" | "in_progress" | "unavailable";
 
 export class ResearchProviderError extends Error {
   readonly code: ResearchErrorCode;

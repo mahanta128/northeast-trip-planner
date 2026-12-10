@@ -14,7 +14,7 @@
 import { randomUUID } from "node:crypto";
 import { PILOT_DESTINATIONS, RESEARCH_CONFIG } from "./config";
 import { checkCoverage } from "./coverage";
-import { cacheKey, dedupeInflight, getCached, setCached } from "./cache";
+import { acquireRunLock, cacheKey, dedupeInflight, getCached, releaseRunLock, setCached } from "./cache";
 import { mergeDiscoveries, ResearchProviderError, type ResearchProvider } from "./researchProvider";
 import { assembleResult } from "./validation";
 import type { CoverageCheck, ResearchResult, ResearchStage } from "./types";
@@ -23,11 +23,20 @@ export type RunOutcome =
   | { ok: true; result: ResearchResult; cached: boolean }
   | { ok: false; code: string; error: string; coverage?: CoverageCheck };
 
-export function lookupCachedResearch(destination: unknown, state?: unknown): { coverage: CoverageCheck; result: ResearchResult | null } {
+export async function lookupCachedResearch(destination: unknown, state?: unknown): Promise<{ coverage: CoverageCheck; result: ResearchResult | null }> {
   const coverage = checkCoverage(destination, state);
   if (coverage.status !== "pilot") return { coverage, result: null };
-  return { coverage, result: getCached(cacheKey(coverage.destination!, RESEARCH_CONFIG.version)) };
+  return { coverage, result: await getCached(cacheKey(coverage.destination!, RESEARCH_CONFIG.version)) };
 }
+
+/** A run lock outlives the longest possible run (route maxDuration is 180 s). */
+const RUN_LOCK_SECONDS = 200;
+
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => { clearTimeout(t); resolve(); }, { once: true });
+  });
 
 export async function runExperienceResearch(opts: {
   destination: unknown;
@@ -35,9 +44,12 @@ export async function runExperienceResearch(opts: {
   provider: () => ResearchProvider;
   onStage?: (s: ResearchStage) => void;
   /** Called only when a fresh (paid) run is about to start; return false to refuse (rate limit). */
-  allowFreshRun?: () => boolean;
+  allowFreshRun?: () => boolean | Promise<boolean>;
   signal?: AbortSignal;
   now?: () => Date;
+  /** How long to wait for another instance's run, and how often to check (tests shorten these). */
+  waitForOtherRunMs?: number;
+  pollMs?: number;
 }): Promise<RunOutcome> {
   const now = opts.now ?? (() => new Date());
   const stage = opts.onStage ?? (() => {});
@@ -49,13 +61,38 @@ export async function runExperienceResearch(opts: {
   const state = coverage.state!;
   const key = cacheKey(destination, RESEARCH_CONFIG.version);
 
-  const cached = getCached(key);
+  const cached = await getCached(key);
   if (cached) return { ok: true, result: cached, cached: true };
 
+  let fromOtherInstance = false;
   const { promise, joined } = dedupeInflight(key, async () => {
-    if (opts.allowFreshRun && !opts.allowFreshRun()) {
-      throw new ResearchProviderError("Too many research requests right now. Please try again later.", "rate_limited");
+    // Another instance may already be researching this destination: wait for its cached result instead of paying twice.
+    const claim = await acquireRunLock(key, RUN_LOCK_SECONDS);
+    if (!claim.ok) {
+      if (claim.reason === "unavailable") {
+        throw new ResearchProviderError("Research is temporarily unavailable. Please try again later.", "unavailable");
+      }
+      stage("waiting");
+      const deadline = Date.now() + (opts.waitForOtherRunMs ?? 150_000);
+      while (Date.now() < deadline && !opts.signal?.aborted) {
+        await sleep(opts.pollMs ?? 3000, opts.signal);
+        const shared = await getCached(key);
+        if (shared) { fromOtherInstance = true; return shared; }
+      }
+      throw new ResearchProviderError("Research for this destination is already in progress. Please try again in a minute.", "in_progress");
     }
+    try {
+      if (opts.allowFreshRun && !(await opts.allowFreshRun())) {
+        throw new ResearchProviderError("Too many research requests right now. Please try again later.", "rate_limited");
+      }
+      return await freshRun();
+    } finally {
+      await releaseRunLock(key, claim.token);
+    }
+  });
+  if (joined) stage("waiting");
+
+  async function freshRun(): Promise<ResearchResult> {
     // A shared run isn't tied to one client's connection: it finishes and is cached even if that client leaves.
     const controller = new AbortController();
     const provider = opts.provider();
@@ -87,14 +124,13 @@ export async function runExperienceResearch(opts: {
       model: provider.model, searchCalls: found.searchCalls, now: now(), researchId: randomUUID(),
     });
     result.warnings.push(...discoveryWarnings);
-    if (result.experiences.length > 0) setCached(key, result); // don't cache empty runs
+    if (result.experiences.length > 0) await setCached(key, result); // don't cache empty runs
     return result;
-  });
-  if (joined) stage("waiting");
+  }
 
   try {
     const result = await promise;
-    return { ok: true, result, cached: false };
+    return { ok: true, result, cached: fromOtherInstance };
   } catch (e) {
     if (e instanceof ResearchProviderError) {
       return { ok: false, code: e.code, error: e.message };

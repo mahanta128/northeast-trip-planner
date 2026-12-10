@@ -9,7 +9,8 @@ import { classifySource, normalizeSourceUrl } from "../sources";
 import { assembleResult, canonicalName, cleanText } from "../validation";
 import { mergeDiscoveries, notesFromResponse, ResearchProviderError, type DiscoverInput, type DiscoveryOutput, type ResearchProvider } from "../researchProvider";
 import { runExperienceResearch, lookupCachedResearch } from "../experienceResearch";
-import { __resetResearchStore } from "../cache";
+import { __resetResearchStore, acquireRunLock, cacheBackend, cacheKey, releaseRunLock, setCached } from "../cache";
+import { RESEARCH_CONFIG } from "../config";
 
 const NOW = new Date("2026-12-10T08:00:00Z");
 
@@ -201,7 +202,7 @@ test("repeated requests reuse the cache; concurrent requests share one run", asy
   const c = await runExperienceResearch({ destination: "shillong", provider: () => provider, now: () => NOW });
   assert.ok(c.ok && c.cached);
   assert.equal(provider.calls.discover, 1, "served from cache");
-  assert.ok(lookupCachedResearch("Shillong").result);
+  assert.ok((await lookupCachedResearch("Shillong")).result);
 });
 
 /* ── Test 7: provider failure → graceful error, no fallback, not cached ── */
@@ -211,7 +212,7 @@ test("provider failure returns an error, no fabricated fallback, nothing cached"
   const out = await runExperienceResearch({ destination: "Dawki", provider: () => failing, now: () => NOW });
   assert.equal(out.ok, false);
   if (!out.ok) assert.equal(out.code, "provider_error");
-  assert.equal(lookupCachedResearch("Dawki").result, null);
+  assert.equal((await lookupCachedResearch("Dawki")).result, null);
   const ok = new MockProvider();
   const retry = await runExperienceResearch({ destination: "Dawki", provider: () => ok, now: () => NOW });
   assert.ok(retry.ok && !retry.cached, "a later request runs fresh");
@@ -235,7 +236,7 @@ test("discovery without citations is re-tried exactly once, then fails without a
   const out = await runExperienceResearch({ destination: "Nongjrong", provider: () => uncited, now: () => NOW });
   assert.equal(calls, 3, "guide tried twice + one recent search");
   assert.equal(out.ok, false);
-  assert.equal(lookupCachedResearch("Nongjrong").result, null);
+  assert.equal((await lookupCachedResearch("Nongjrong")).result, null);
 });
 
 test("merging discoveries keeps one id per URL and re-maps markers", () => {
@@ -260,4 +261,43 @@ test("a failed recent-updates search still returns guide results, with a warning
   const out = await runExperienceResearch({ destination: "Sohra", provider: () => provider, now: () => NOW });
   assert.ok(out.ok);
   if (out.ok) assert.ok(out.result.warnings.some((w) => w.includes("recent updates")));
+});
+
+test("tests run on the in-memory backend (no Redis variables)", () => {
+  assert.equal(cacheBackend(), "memory");
+});
+
+test("a run already in progress on another instance is waited for, not paid for twice", async () => {
+  const provider = new MockProvider();
+  const key = cacheKey("Shillong", RESEARCH_CONFIG.version);
+  const claim = await acquireRunLock(key, 60); // simulate another instance holding the lock
+  assert.ok(claim.ok);
+  const run = runExperienceResearch({ destination: "Shillong", provider: () => provider, now: () => NOW, pollMs: 10, waitForOtherRunMs: 2000 });
+  // the other instance finishes and caches its result
+  const other = await runExperienceResearch({ destination: "Dawki", provider: () => new MockProvider(), now: () => NOW });
+  assert.ok(other.ok);
+  if (other.ok) await setCached(key, { ...other.result, destination: "Shillong" }, NOW.getTime());
+  const out = await run;
+  assert.ok(out.ok);
+  if (out.ok) assert.equal(out.cached, true);
+  assert.equal(provider.calls.discover, 0, "no paid call for the waiting request");
+  if (claim.ok) await releaseRunLock(key, claim.token);
+});
+
+test("waiting for another instance gives up with a clear message, never a made-up result", async () => {
+  const provider = new MockProvider();
+  const key = cacheKey("Dawki", RESEARCH_CONFIG.version);
+  const claim = await acquireRunLock(key, 60);
+  const out = await runExperienceResearch({ destination: "Dawki", provider: () => provider, now: () => NOW, pollMs: 5, waitForOtherRunMs: 30 });
+  assert.equal(out.ok, false);
+  if (!out.ok) assert.equal(out.code, "in_progress");
+  assert.equal(provider.calls.discover, 0);
+  if (claim.ok) await releaseRunLock(key, claim.token);
+});
+
+test("the run lock is released after a run, including a refused one", async () => {
+  const out = await runExperienceResearch({ destination: "Shillong", provider: () => new MockProvider(), now: () => NOW, allowFreshRun: () => false });
+  assert.equal(out.ok, false);
+  const claim = await acquireRunLock(cacheKey("Shillong", RESEARCH_CONFIG.version), 60);
+  assert.ok(claim.ok, "lock was released");
 });
