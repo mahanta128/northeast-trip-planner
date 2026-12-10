@@ -4,7 +4,8 @@ import { useState } from "react";
 import { BookOpen, RotateCcw } from "lucide-react";
 import { LoadingState, TripDetailsForm, tripSummary } from "../../TripPlannerForm";
 import { useExplorer } from "../ExplorerContext";
-import { SectionHeader, SubHeading } from "./SectionShell";
+import { isPlannerState } from "@/lib/places/northeast";
+import { Notice, SectionHeader, SubHeading } from "./SectionShell";
 
 /**
  * Trips reuses the existing trip generator (/api/plan) and Journey Dossier.
@@ -15,6 +16,19 @@ export default function TripsSection() {
   const { origin, destination, trip, generateTrip, openDossier, selectedMarkerId, setSelectedMarkerId } = useExplorer();
   const [editing, setEditing] = useState(false);
   const { status, request, context, plan, error } = trip;
+
+  // The trip generator has season, permit and budget data for seven states; Tripura isn't one of them yet.
+  if (!isPlannerState(destination.state)) {
+    return (
+      <div>
+        <SectionHeader eyebrow="Trips" title="Create your trip" />
+        <Notice title={`Day-by-day trips for ${destination.state} are coming soon`}>
+          RHYE can&apos;t build a full itinerary for {destination.state} yet. You can still explore transport options and
+          things to do in {destination.name} using the other sections.
+        </Notice>
+      </div>
+    );
+  }
 
   if (status === "loading") {
     return <LoadingState origin={origin} place={destination.name} />;

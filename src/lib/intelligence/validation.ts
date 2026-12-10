@@ -182,9 +182,24 @@ function locate(name: string, locality: string, destination: string): Experience
   return null;
 }
 
-/** True when the place is known to be in a different state (geographic relevance check). */
+/**
+ * Well-known places just outside the Northeast that often appear in its
+ * travel results (West Bengal hills and Dooars, Bhutan, Bangladesh).
+ */
+const OUTSIDE_REGION = [
+  "darjeeling", "kalimpong", "mirik", "siliguri", "bagdogra", "sandakphu", "jaldapara", "gorumara", "cooch behar",
+  "bhutan", "thimphu", "paro", "punakha", "phuentsholing",
+  "bangladesh", "sylhet", "jaflong", "chittagong", "dhaka",
+];
+const outsideRegion = (text: string) => {
+  const t = ` ${text.toLowerCase().replace(/[^a-z]+/g, " ")} `;
+  return OUTSIDE_REGION.some((w) => t.includes(` ${w} `));
+};
+
+/** True when the place is known to be in a different state, or outside the Northeast (geographic relevance check). */
 function outsideState(text: string, state: string): boolean {
   if (!text) return false;
+  if (outsideRegion(text)) return true;
   const r = resolveNortheastDestination(text);
   return Boolean(r && r.state !== state);
 }
@@ -315,7 +330,7 @@ export function assembleResult(input: AssembleInput): ResearchResult {
     researchId: input.researchId,
     destination,
     state,
-    coverageStatus: "pilot",
+    coverageStatus: "covered",
     researchedAt,
     expiresAt: new Date(now.getTime() + RESEARCH_CONFIG.cacheTtlMs).toISOString(),
     experiences,

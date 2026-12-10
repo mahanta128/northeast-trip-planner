@@ -9,7 +9,7 @@ import { classifySource, normalizeSourceUrl } from "../sources";
 import { assembleResult, canonicalName, cleanText } from "../validation";
 import { mergeDiscoveries, notesFromResponse, ResearchProviderError, type DiscoverInput, type DiscoveryOutput, type ResearchProvider } from "../researchProvider";
 import { runExperienceResearch, lookupCachedResearch } from "../experienceResearch";
-import { __resetResearchStore, acquireRunLock, cacheBackend, cacheKey, releaseRunLock, setCached } from "../cache";
+import { __resetResearchStore, acquireRunLock, cacheBackend, cacheKey, releaseRunLock, setCached, takeRateLimit } from "../cache";
 import { RESEARCH_CONFIG } from "../config";
 import { __setResearchArchive, type ResearchArchive } from "../../storage/supabase";
 import type { ResearchResult } from "../types";
@@ -88,10 +88,10 @@ test("results are source-backed and duplicates under aliases are merged", () => 
   assert.equal(canonicalName("Cherrapunjee"), canonicalName("Sohra"));
 });
 
-test("coverage resolves aliases to the pilot destination", () => {
+test("coverage resolves aliases to the canonical destination", () => {
   for (const q of ["Sohra", "Cherrapunjee", "cherrapunji"]) {
     const c = checkCoverage(q, "Meghalaya");
-    assert.equal(c.status, "pilot");
+    assert.equal(c.status, "covered");
     assert.equal(c.destination, "Cherrapunji");
   }
   assert.equal(checkCoverage("Warichora").destination, "Wari Chora");
@@ -182,7 +182,7 @@ test("citations in provider output become [S#] markers pointing at returned URLs
 
 test("unsupported destinations get a coverage message and never call the provider", async () => {
   const provider = new MockProvider();
-  for (const [dest, status] of [["Tawang", "state_not_covered"], ["Jowai", "not_in_pilot"], ["Goa", "unknown_destination"], ["", "unknown_destination"]] as const) {
+  for (const [dest, status] of [["Goa", "unknown_destination"], ["Paris", "unknown_destination"], ["", "unknown_destination"], ["x".repeat(61), "unknown_destination"]] as const) {
     const out = await runExperienceResearch({ destination: dest, provider: () => provider, now: () => NOW });
     assert.equal(out.ok, false);
     if (!out.ok) assert.equal(out.code, status);
@@ -409,4 +409,68 @@ test("storage routing: an archive outage never blocks research", async () => {
   const out = await runExperienceResearch({ destination: "Shillong", provider: () => new MockProvider(), now: () => NOW });
   assert.ok(out.ok);
   assert.ok((await lookupCachedResearch("Shillong")).result, "still cached in Redis");
+});
+
+test("coverage: every catalogue destination and all eight states are researchable", async () => {
+  const { NE_DESTINATIONS, NE_STATES } = await import("../../places/northeast");
+  for (const d of NE_DESTINATIONS) {
+    const c = checkCoverage(d.name, d.state);
+    assert.equal(c.status, "covered", d.name);
+    assert.equal(c.state, d.state, d.name);
+    for (const a of d.aliases ?? []) assert.equal(checkCoverage(a).destination, d.name, a);
+  }
+  for (const st of NE_STATES) assert.equal(checkCoverage(st).status, "covered", st);
+  assert.ok(NE_DESTINATIONS.length >= 150, "catalogue spans the whole region");
+  for (const st of NE_STATES) assert.ok(NE_DESTINATIONS.filter((d) => d.state === st).length >= 15, `${st} has a full list`);
+});
+
+test("research outside Meghalaya runs for that state and never substitutes another", async () => {
+  const seen: DiscoverInput[] = [];
+  const provider: ResearchProvider = {
+    model: "mock",
+    async discover(input: DiscoverInput) { seen.push(input); return { notes: "", citedSources: [], searchCalls: 1 }; },
+    async extract() { return { experiences: [], travelPulse: [], sources: [] }; },
+  };
+  const out = await runExperienceResearch({ destination: "Aalo", state: "Arunachal Pradesh", provider: () => provider, now: () => NOW });
+  assert.ok(out.ok);
+  assert.ok(seen.every((i) => i.state === "Arunachal Pradesh" && i.searchName === "Aalo (Along)"));
+  if (out.ok) assert.equal(out.result.state, "Arunachal Pradesh");
+  const tripura = await runExperienceResearch({ destination: "Unakoti", provider: () => provider, now: () => NOW });
+  assert.ok(tripura.ok, "Tripura is covered too");
+});
+
+test("places from another state are dropped from a state's results", () => {
+  const cited = [{ id: "S1", url: "https://www.example-guide.in/gangtok", title: "Gangtok guide" }];
+  const exp = (name: string, locality: string) => ({ name, locality, category: "nature", kind: "established", shortDescription: "x.", whyVisit: "", practicalTips: [], seasonalConsiderations: null, sourceIds: ["S1"], conflicting: false, conflictNote: null });
+  const r = assembleResult({
+    destination: "Gangtok", state: "Sikkim", citedSources: cited, model: "mock", searchCalls: 1, now: NOW, researchId: "r4",
+    extraction: { experiences: [exp("Tsomgo Lake", "Gangtok"), exp("Tiger Hill sunrise", "Darjeeling"), exp("Kaziranga safari", "Kaziranga")], travelPulse: [], sources: [] },
+  });
+  assert.deepEqual(r.experiences.map((e) => e.name), ["Tsomgo Lake"], "Darjeeling (West Bengal) and Kaziranga (Assam) dropped from Sikkim results");
+});
+
+test("daily cap: fresh runs stop at the daily limit even when every hour stays under its limit", async () => {
+  const { perIpPerHour, globalPerHour, globalPerDay } = RESEARCH_CONFIG.rateLimit;
+  assert.equal(globalPerDay, 100);
+  const HOUR = 60 * 60 * 1000;
+  const start = NOW.getTime();
+  let allowed = 0;
+  // Spread 6 runs per hour across 20 hours (120 attempts), each from a different visitor.
+  for (let i = 0; i < 120; i++) {
+    const t = start + Math.floor(i / 6) * HOUR + (i % 6) * 60_000;
+    const ok =
+      (await takeRateLimit(`ip:visitor-${i}`, perIpPerHour, "hour", t)) &&
+      (await takeRateLimit("global", globalPerHour, "hour", t)) &&
+      (await takeRateLimit("global", globalPerDay, "day", t));
+    if (ok) allowed++;
+  }
+  assert.equal(allowed, 100, "stopped at the daily cap");
+  assert.equal(await takeRateLimit("global", globalPerDay, "day", start + 25 * HOUR), true, "the window slides: the next day is open again");
+});
+
+test("hourly and daily windows are counted separately", async () => {
+  const t = NOW.getTime();
+  for (let i = 0; i < 3; i++) assert.ok(await takeRateLimit("bucket", 3, "hour", t));
+  assert.equal(await takeRateLimit("bucket", 3, "hour", t), false);
+  assert.ok(await takeRateLimit("bucket", 3, "day", t), "the day window has its own count");
 });

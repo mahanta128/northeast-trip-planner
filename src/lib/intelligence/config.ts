@@ -1,9 +1,9 @@
 /**
- * Research limits and pilot scope. Change the version when prompts, schema
+ * Research limits and scope. Change the version when prompts, schema
  * or limits change, so cached results from older configurations aren't reused.
  */
 export const RESEARCH_CONFIG = {
-  version: "experiences-v1.4",
+  version: "experiences-v1.5",
   /** gpt-4.1-mini supports the Responses API web_search tool (verified Dec 2026). */
   model: process.env.RESEARCH_MODEL?.trim() || "gpt-4.1-mini",
   maxSearchCalls: 5,
@@ -19,22 +19,31 @@ export const RESEARCH_CONFIG = {
   pulseWindowDays: 365,
   /** Reports dated within this many days count as recent; older ones are labelled "Earlier report". */
   pulseRecentDays: 90,
-  /** Per client IP / per server instance, counting only fresh (uncached) research runs. */
-  rateLimit: { perIpPerHour: 4, globalPerHour: 20 },
+  /**
+   * Counting only fresh (uncached, paid) research runs, shared across all
+   * servers via Redis. The daily cap bounds worst-case spend at roughly
+   * 100 × $0.05–0.10 ≈ $5–10 a day.
+   */
+  rateLimit: { perIpPerHour: 4, globalPerHour: 20, globalPerDay: 100 },
   maxInputLength: 60,
 } as const;
 
-/** Northeast states in scope for the long term; only Meghalaya is enabled for the pilot. */
-export const RESEARCH_STATES = [
-  "Assam", "Arunachal Pradesh", "Meghalaya", "Nagaland", "Manipur", "Mizoram", "Tripura", "Sikkim",
-] as const;
-
-/** Pilot search targets (canonical catalogue names). These are where research may run — not results. */
-export const PILOT_DESTINATIONS: Record<string, { state: string; searchName: string }> = {
-  Shillong: { state: "Meghalaya", searchName: "Shillong" },
-  Cherrapunji: { state: "Meghalaya", searchName: "Sohra (Cherrapunji)" },
-  Dawki: { state: "Meghalaya", searchName: "Dawki" },
-  Nongjrong: { state: "Meghalaya", searchName: "Nongjrong" },
-  Mawlynnong: { state: "Meghalaya", searchName: "Mawlynnong" },
-  "Wari Chora": { state: "Meghalaya", searchName: "Wari Chora (Warichora)" },
+/**
+ * Search names that read better than the catalogue name. Research covers every
+ * destination in the Northeast catalogue (src/lib/places/northeast.ts) and the
+ * eight states themselves; this only adjusts what is searched for.
+ */
+export const SEARCH_NAMES: Record<string, string> = {
+  Cherrapunji: "Sohra (Cherrapunji)",
+  "Wari Chora": "Wari Chora (Warichora)",
+  Aalo: "Aalo (Along)",
+  Mechuka: "Mechuka (Menchukha)",
+  Gyalshing: "Gyalshing (Geyzing)",
+  Siaha: "Siaha (Saiha)",
+  Phawngpui: "Phawngpui (Blue Mountain)",
+  "Umiam Lake": "Umiam Lake (Barapani)",
 };
+
+export function searchNameFor(destination: string): string {
+  return SEARCH_NAMES[destination] ?? destination;
+}

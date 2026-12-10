@@ -1,6 +1,6 @@
 /**
  * Bounded experience-research workflow (no open-ended agent loop):
- *   1 understand  → coverage check (destination, state, pilot)
+ *   1 understand  → coverage check (known Northeast destination or state)
  *   2 discover    → two focused web-search calls in parallel (guide + recent/upcoming), capped tool calls
  *   3 extract     → one structured-output call
  *   4–6 validate, de-duplicate, classify → assembleResult (server-side rules)
@@ -12,7 +12,7 @@
  * made-up results.
  */
 import { randomUUID } from "node:crypto";
-import { PILOT_DESTINATIONS, RESEARCH_CONFIG } from "./config";
+import { RESEARCH_CONFIG, searchNameFor } from "./config";
 import { checkCoverage } from "./coverage";
 import { acquireRunLock, cacheKey, dedupeInflight, releaseRunLock } from "./cache";
 import { readResearch, saveResearch } from "../storage/research";
@@ -26,7 +26,7 @@ export type RunOutcome =
 
 export async function lookupCachedResearch(destination: unknown, state?: unknown): Promise<{ coverage: CoverageCheck; result: ResearchResult | null }> {
   const coverage = checkCoverage(destination, state);
-  if (coverage.status !== "pilot") return { coverage, result: null };
+  if (coverage.status !== "covered") return { coverage, result: null };
   const destinationName = coverage.destination!;
   return { coverage, result: await readResearch(cacheKey(destinationName, RESEARCH_CONFIG.version), destinationName, RESEARCH_CONFIG.version) };
 }
@@ -58,7 +58,7 @@ export async function runExperienceResearch(opts: {
   stage("checking");
 
   const coverage = checkCoverage(opts.destination, opts.state);
-  if (coverage.status !== "pilot") return { ok: false, code: coverage.status, error: coverage.message, coverage };
+  if (coverage.status !== "covered") return { ok: false, code: coverage.status, error: coverage.message, coverage };
   const destination = coverage.destination!;
   const state = coverage.state!;
   const key = cacheKey(destination, RESEARCH_CONFIG.version);
@@ -100,7 +100,7 @@ export async function runExperienceResearch(opts: {
     const provider = opts.provider();
     const today = now().toISOString().slice(0, 10);
     stage("discovering");
-    const base = { searchName: PILOT_DESTINATIONS[destination]!.searchName, state, today };
+    const base = { searchName: searchNameFor(destination), state, today };
     const guideRun = async () => {
       try {
         return await provider.discover({ ...base, facet: "guide" }, controller.signal);

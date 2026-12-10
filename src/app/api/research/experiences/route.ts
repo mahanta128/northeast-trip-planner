@@ -1,5 +1,5 @@
 /**
- * Experience research API (Meghalaya pilot).
+ * Experience research API (all Northeast India destinations).
  *
  * GET  ?destination=…&state=…  → cached result or null. Never runs research (free).
  * POST { destination, state }  → runs (or reuses) research, streaming NDJSON
@@ -67,8 +67,9 @@ export async function POST(req: Request) {
         provider: () => new OpenAIResearchProvider(),
         onStage: (stage) => send({ type: "stage", stage }),
         allowFreshRun: async () =>
-          (await takeRateLimit(`ip:${ip}`, RESEARCH_CONFIG.rateLimit.perIpPerHour)) &&
-          (await takeRateLimit("global", RESEARCH_CONFIG.rateLimit.globalPerHour)),
+          (await takeRateLimit(`ip:${ip}`, RESEARCH_CONFIG.rateLimit.perIpPerHour, "hour")) &&
+          (await takeRateLimit("global", RESEARCH_CONFIG.rateLimit.globalPerHour, "hour")) &&
+          (await takeRateLimit("global", RESEARCH_CONFIG.rateLimit.globalPerDay, "day")),
       });
       if (outcome.ok) send({ type: "result", result: outcome.result, cached: outcome.cached });
       else send({ type: "error", error: outcome.error, code: outcome.code });

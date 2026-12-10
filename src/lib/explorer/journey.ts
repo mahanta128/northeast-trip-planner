@@ -2,7 +2,7 @@
  * Travel Explorer journey helpers: validation shared by the homepage search
  * and the Explorer top bar, and the /explore URL format.
  */
-import { isPlannerState, resolveNortheastDestination, type ResolvedDestination } from "@/lib/places/northeast";
+import { resolveNortheastDestination, type ResolvedDestination } from "@/lib/places/northeast";
 
 export const EXPLORER_SECTIONS = ["transport", "hotels", "experiences", "trips"] as const;
 export type ExplorerSection = (typeof EXPLORER_SECTIONS)[number];
@@ -18,7 +18,7 @@ export type JourneyCheck =
   | { ok: true; origin: string; destination: ResolvedDestination }
   | { ok: false; error: string };
 
-/** Validates a free-text origin and a Northeast destination the planner supports. */
+/** Validates a free-text origin and a Northeast destination (any of the eight states). Trip generation is limited separately. */
 export function validateJourney(from: string, to: string): JourneyCheck {
   const origin = from.trim().slice(0, MAX_PLACE_LENGTH);
   const dest = to.trim().slice(0, MAX_PLACE_LENGTH);
@@ -27,9 +27,6 @@ export function validateJourney(from: string, to: string): JourneyCheck {
   const resolved = resolveNortheastDestination(dest);
   if (!resolved) {
     return { ok: false, error: "Choose a destination in Northeast India — try a town like Tawang or a state like Meghalaya." };
-  }
-  if (!isPlannerState(resolved.state)) {
-    return { ok: false, error: `${resolved.state} trips are coming soon — try another Northeast state for now.` };
   }
   return { ok: true, origin, destination: resolved };
 }

@@ -28,7 +28,7 @@ export function useExperienceResearch(destination: string, state: string) {
 
   /** Free cache lookup, done once when Experiences is first opened. */
   const ensureChecked = useCallback(() => {
-    if (checkedRef.current || coverage.status !== "pilot") return;
+    if (checkedRef.current || coverage.status !== "covered") return;
     checkedRef.current = true;
     const controller = new AbortController();
     abortRef.current = controller;
@@ -46,7 +46,7 @@ export function useExperienceResearch(destination: string, state: string) {
 
   /** Runs research (one request; the server reuses a cached or in-progress run). Never retried automatically. */
   const run = useCallback(async () => {
-    if (coverage.status !== "pilot") return;
+    if (coverage.status !== "covered") return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;

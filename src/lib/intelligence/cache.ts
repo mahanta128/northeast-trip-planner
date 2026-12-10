@@ -150,16 +150,16 @@ export async function releaseRunLock(key: string, token: string): Promise<void> 
 // ── Rate limiting ────────────────────────────────────────────────────────────
 
 /**
- * Sliding one-hour window. Returns false when the bucket is full, and also
- * when Redis can't be reached (fail closed: never allow unmetered paid runs).
+ * Sliding window ("hour" or "day"). Returns false when the bucket is full, and
+ * also when Redis can't be reached (fail closed: never allow unmetered paid runs).
  */
-export async function takeRateLimit(bucket: string, limit: number, now = Date.now()): Promise<boolean> {
+export async function takeRateLimit(bucket: string, limit: number, window: "hour" | "day" = "hour", now = Date.now()): Promise<boolean> {
   const r = redis();
   if (r) {
-    const id = `${limit}`;
+    const id = `${limit}:${window}`;
     let limiter = limiters.get(id);
     if (!limiter) {
-      limiter = new Ratelimit({ redis: r, limiter: Ratelimit.slidingWindow(limit, "1 h"), prefix: `${PREFIX}:rl`, analytics: false });
+      limiter = new Ratelimit({ redis: r, limiter: Ratelimit.slidingWindow(limit, window === "day" ? "1 d" : "1 h"), prefix: `${PREFIX}:rl:${window}`, analytics: false });
       limiters.set(id, limiter);
     }
     try {
@@ -168,14 +168,15 @@ export async function takeRateLimit(bucket: string, limit: number, now = Date.no
       return false;
     }
   }
-  const windowStart = now - HOUR_MS;
-  const recent = (memory.hits.get(bucket) ?? []).filter((t) => t > windowStart);
+  const key = `${window}:${bucket}`;
+  const windowStart = now - (window === "day" ? 24 * HOUR_MS : HOUR_MS);
+  const recent = (memory.hits.get(key) ?? []).filter((t) => t > windowStart);
   if (recent.length >= limit) {
-    memory.hits.set(bucket, recent);
+    memory.hits.set(key, recent);
     return false;
   }
   recent.push(now);
-  memory.hits.set(bucket, recent);
+  memory.hits.set(key, recent);
   return true;
 }
 

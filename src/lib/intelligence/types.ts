@@ -81,13 +81,13 @@ export interface PulseItem {
   sourceIds: string[];
 }
 
-export type CoverageStatus = "pilot" | "not_in_pilot" | "state_not_covered" | "unknown_destination";
+export type CoverageStatus = "covered" | "unknown_destination";
 
 export interface ResearchResult {
   researchId: string;
   destination: string;
   state: string;
-  coverageStatus: "pilot";
+  coverageStatus: "covered";
   researchedAt: string;
   expiresAt: string;
   experiences: Experience[];

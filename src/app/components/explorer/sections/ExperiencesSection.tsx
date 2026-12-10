@@ -179,11 +179,11 @@ export default function ExperiencesSection() {
   );
   const shown = (result?.experiences ?? []).map((e, i) => ({ e, i })).filter(({ e }) => filter === "all" || e.category === filter);
 
-  if (coverage.status !== "pilot") {
+  if (coverage.status !== "covered") {
     return (
       <div>
         <SectionHeader eyebrow="Experiences" title={`Things to do in ${destination.name}`} />
-        <Notice title={coverage.status === "state_not_covered" ? `${destination.state} isn't covered yet` : "Not in the research pilot yet"} icon={<Mountain size={17} aria-hidden="true" />}>
+        <Notice title="Research isn't available for this destination" icon={<Mountain size={17} aria-hidden="true" />}>
           {coverage.message}
         </Notice>
       </div>

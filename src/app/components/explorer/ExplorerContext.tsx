@@ -31,7 +31,7 @@ export interface ExplorerState {
   setSection: (s: ExplorerSection) => void;
   selectedMarkerId: string | null;
   setSelectedMarkerId: (id: string | null) => void;
-  /** Experience research for this journey's destination (Meghalaya pilot). */
+  /** Experience research for this journey's destination (any Northeast destination). */
   research: ExperienceResearch;
   /** Trip preferences + the generated trip, shared by every section. */
   trip: TripGenerator;
