@@ -7,12 +7,13 @@
  *
  * Abuse/cost controls: same-origin POSTs only, input length limits, cache-first,
  * one shared run per destination, per-IP and per-instance hourly caps on fresh
- * (paid) runs. Cache, run lock and limits use Upstash Redis when configured — see src/lib/intelligence/cache.ts.
+ * (paid) runs. Each POST writes one "[research]" log line (see runLog.ts). Cache, run lock and limits use Upstash Redis when configured — see src/lib/intelligence/cache.ts.
  */
 import { RESEARCH_CONFIG } from "@/lib/intelligence/config";
 import { takeRateLimit } from "@/lib/intelligence/cache";
 import { lookupCachedResearch, runExperienceResearch } from "@/lib/intelligence/experienceResearch";
 import { OpenAIResearchProvider } from "@/lib/intelligence/researchProvider";
+import { logResearchRun } from "@/lib/intelligence/runLog";
 import type { ResearchEvent } from "@/lib/intelligence/types";
 
 export const maxDuration = 180;
@@ -61,6 +62,7 @@ export async function POST(req: Request) {
         if (!open) return;
         try { controller.enqueue(encoder.encode(`${JSON.stringify(e)}\n`)); } catch { open = false; }
       };
+      const started = Date.now();
       const outcome = await runExperienceResearch({
         destination: body.destination,
         state: body.state,
@@ -71,6 +73,7 @@ export async function POST(req: Request) {
           (await takeRateLimit("global", RESEARCH_CONFIG.rateLimit.globalPerHour, "hour")) &&
           (await takeRateLimit("global", RESEARCH_CONFIG.rateLimit.globalPerDay, "day")),
       });
+      logResearchRun(outcome, Date.now() - started);
       if (outcome.ok) send({ type: "result", result: outcome.result, cached: outcome.cached });
       else send({ type: "error", error: outcome.error, code: outcome.code });
       open = false;

@@ -21,8 +21,16 @@ import { assembleResult } from "./validation";
 import type { CoverageCheck, ResearchResult, ResearchStage } from "./types";
 
 export type RunOutcome =
-  | { ok: true; result: ResearchResult; cached: boolean }
-  | { ok: false; code: string; error: string; coverage?: CoverageCheck };
+  | {
+      ok: true; result: ResearchResult; cached: boolean;
+      /** Where the result came from: the saved cache, another request's run, or a new (paid) run. */
+      source: "cache" | "other_run" | "fresh";
+    }
+  | {
+      ok: false; code: string; error: string; coverage?: CoverageCheck;
+      /** For logs only, never shown to users: the class (and HTTP status) of an unexpected error. */
+      detail?: string;
+    };
 
 export async function lookupCachedResearch(destination: unknown, state?: unknown): Promise<{ coverage: CoverageCheck; result: ResearchResult | null }> {
   const coverage = checkCoverage(destination, state);
@@ -64,7 +72,7 @@ export async function runExperienceResearch(opts: {
   const key = cacheKey(destination, RESEARCH_CONFIG.version);
 
   const cached = await readResearch(key, destination, RESEARCH_CONFIG.version, now());
-  if (cached) return { ok: true, result: cached, cached: true };
+  if (cached) return { ok: true, result: cached, cached: true, source: "cache" };
 
   let fromOtherInstance = false;
   const { promise, joined } = dedupeInflight(key, async () => {
@@ -132,11 +140,18 @@ export async function runExperienceResearch(opts: {
 
   try {
     const result = await promise;
-    return { ok: true, result, cached: fromOtherInstance };
+    return { ok: true, result, cached: fromOtherInstance, source: joined || fromOtherInstance ? "other_run" : "fresh" };
   } catch (e) {
     if (e instanceof ResearchProviderError) {
       return { ok: false, code: e.code, error: e.message };
     }
-    return { ok: false, code: "provider_error", error: "Research failed. Please try again later." };
+    return { ok: false, code: "provider_error", error: "Research failed. Please try again later.", detail: errorDetail(e) };
   }
+}
+
+/** Error class and HTTP status only: messages can echo request content, so they are never logged. */
+function errorDetail(e: unknown): string {
+  if (!(e instanceof Error)) return typeof e;
+  const status = (e as { status?: unknown }).status;
+  return typeof status === "number" ? `${e.name} ${status}` : e.name;
 }

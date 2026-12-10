@@ -474,3 +474,47 @@ test("hourly and daily windows are counted separately", async () => {
   assert.equal(await takeRateLimit("bucket", 3, "hour", t), false);
   assert.ok(await takeRateLimit("bucket", 3, "day", t), "the day window has its own count");
 });
+
+/* ── Run logging ── */
+
+test("run log: one line per request, naming where the result came from", async () => {
+  const { researchRunLog } = await import("../runLog");
+  const provider = new MockProvider();
+  const fresh = await runExperienceResearch({ destination: "Shillong", provider: () => provider, now: () => NOW });
+  const freshLog = researchRunLog(fresh, 1234.6);
+  assert.equal(freshLog.outcome, "fresh_saved");
+  assert.equal(freshLog.destination, "Shillong");
+  assert.equal(freshLog.ms, 1235);
+  assert.ok((freshLog.searchCalls ?? 0) > 0 && (freshLog.experiences ?? 0) > 0);
+
+  const again = await runExperienceResearch({ destination: "Shillong", provider: () => provider, now: () => NOW });
+  const cacheLog = researchRunLog(again, 5);
+  assert.equal(cacheLog.outcome, "cache");
+  assert.equal(cacheLog.searchCalls, 0, "a cached result costs no searches");
+
+  const limited = await runExperienceResearch({ destination: "Dawki", provider: () => provider, now: () => NOW, allowFreshRun: () => false });
+  assert.equal(researchRunLog(limited, 3).outcome, "rate_limited");
+  assert.equal(researchRunLog(limited, 3).destination, null, "coverage isn't attached to provider errors");
+
+  const unknown = await runExperienceResearch({ destination: "Goa", provider: () => provider, now: () => NOW });
+  assert.equal(researchRunLog(unknown, 1).outcome, "unknown_destination");
+});
+
+test("run log: empty results and unexpected errors are labelled, without messages or secrets", async () => {
+  const { researchRunLog } = await import("../runLog");
+  const empty: ResearchProvider = {
+    model: "mock",
+    async discover() { return { notes: "", citedSources: [], searchCalls: 2 }; },
+    async extract() { return { experiences: [], travelPulse: [], sources: [] }; },
+  };
+  const none = await runExperienceResearch({ destination: "Ziro", provider: () => empty, now: () => NOW });
+  assert.equal(researchRunLog(none, 10).outcome, "fresh_empty");
+
+  class APIError extends Error { status = 401; constructor() { super("Incorrect API key provided: sk-secret-value"); this.name = "APIError"; } }
+  const failing: ResearchProvider = { model: "mock", async discover() { throw new APIError(); }, async extract() { throw new Error("unused"); } };
+  const failed = await runExperienceResearch({ destination: "Majuli", provider: () => failing, now: () => NOW });
+  const line = JSON.stringify(researchRunLog(failed, 10));
+  assert.match(line, /"outcome":"provider_error"/);
+  assert.match(line, /"detail":"APIError 401"/);
+  assert.doesNotMatch(line, /sk-secret|Incorrect API key/, "error messages are never logged");
+});
