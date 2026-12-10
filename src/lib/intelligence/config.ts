@@ -3,7 +3,7 @@
  * or limits change, so cached results from older configurations aren't reused.
  */
 export const RESEARCH_CONFIG = {
-  version: "experiences-v1.3",
+  version: "experiences-v1.4",
   /** gpt-4.1-mini supports the Responses API web_search tool (verified Dec 2026). */
   model: process.env.RESEARCH_MODEL?.trim() || "gpt-4.1-mini",
   maxSearchCalls: 5,
@@ -17,6 +17,8 @@ export const RESEARCH_CONFIG = {
   cacheTtlMs: 24 * 60 * 60 * 1000,
   /** Travel Pulse only keeps items with dated evidence inside this window (or upcoming events). */
   pulseWindowDays: 365,
+  /** Reports dated within this many days count as recent; older ones are labelled "Earlier report". */
+  pulseRecentDays: 90,
   /** Per client IP / per server instance, counting only fresh (uncached) research runs. */
   rateLimit: { perIpPerHour: 4, globalPerHour: 20 },
   maxInputLength: 60,

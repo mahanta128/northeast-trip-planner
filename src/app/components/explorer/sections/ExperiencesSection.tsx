@@ -18,9 +18,12 @@ const VERIFICATION: Record<VerificationStatus, { label: string; hint: string; cl
 const SOURCE_TYPE: Record<SourceType, string> = {
   official: "Official", news_publication: "News / publication", blog_independent: "Blog / independent", social_anecdotal: "Forum / social",
 };
-const PULSE_KIND: Record<PulseItem["kind"], string> = {
-  recently_reported: "Recently reported", upcoming_event: "Upcoming event", traveller_discussion: "Traveller discussion",
-};
+/** Label for a pulse item: what it is and the date it is placed by. Old reports are flagged as possibly out of date. */
+function pulseLabel(p: PulseItem): string {
+  if (p.freshness === "upcoming") return `Upcoming event · ${fmtDay(p.datedOn)}`;
+  if (p.freshness === "earlier") return `Earlier report · ${fmtDay(p.datedOn)}`;
+  return `${p.kind === "traveller_discussion" ? "Traveller discussion" : "Recently reported"} · ${fmtDay(p.datedOn)}`;
+}
 const STAGE_LABEL: Record<ResearchStage, string> = {
   checking: "Checking saved research",
   waiting: "Joining a search already in progress",
@@ -128,7 +131,7 @@ function TravelPulse({ result, sources }: { result: ResearchResult; sources: Map
   return (
     <section aria-labelledby="travel-pulse">
       <h2 id="travel-pulse" className="mb-1 mt-8 text-[16px] font-bold text-ink">RHYE&apos;s Travel Pulse</h2>
-      <p className="mb-3 text-[12.5px] text-ink-muted">Recent updates and upcoming events, shown only when a source gives a date.</p>
+      <p className="mb-3 text-[12.5px] text-ink-muted">Upcoming events first, then the latest reports. Shown only when a source gives a date.</p>
       {result.travelPulse.length === 0 ? (
         <p className="rounded-2xl border border-line bg-workspace px-4 py-3 text-[13.5px] text-ink-muted">
           This research didn&apos;t find recent, dated updates for {result.destination}.
@@ -136,12 +139,18 @@ function TravelPulse({ result, sources }: { result: ResearchResult; sources: Map
       ) : (
         <ul className="space-y-2.5">
           {result.travelPulse.map((p) => (
-            <li key={p.id} className="rounded-2xl border border-line bg-surface px-4 py-3">
-              <p className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-brand">
-                {PULSE_KIND[p.kind]}{p.eventDate ? ` · Event date ${fmtDay(p.eventDate)}` : ""}
+            <li key={p.id} className={`rounded-2xl border px-4 py-3 ${p.freshness === "earlier" ? "border-line bg-workspace" : "border-line bg-surface"}`}>
+              <p className={`text-[11.5px] font-semibold uppercase tracking-[0.06em] ${p.freshness === "earlier" ? "text-ink-muted" : "text-brand"}`}>
+                {pulseLabel(p)}
               </p>
               <p className="mt-1 text-[14.5px] font-semibold text-ink">{p.title}</p>
               <p className="mt-0.5 text-[13.5px] leading-relaxed text-ink-muted">{p.summary}</p>
+              {p.freshness === "earlier" && (
+                <p className="mt-1.5 flex gap-1.5 text-[12.5px] text-[#7A5A16]">
+                  <AlertTriangle size={13} className="mt-[2px] shrink-0" aria-hidden="true" />
+                  This report is a few months old and may no longer apply. Check for later updates before you travel.
+                </p>
+              )}
               <SourceList ids={p.sourceIds} sources={sources} />
             </li>
           ))}

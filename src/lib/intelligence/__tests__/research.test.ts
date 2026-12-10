@@ -120,8 +120,8 @@ test("dates: never inferred, future publication dates rejected, Travel Pulse nee
   assert.equal(r.sources.find((s) => s.id === "S3")!.publishedAt, "2026-08-01");
   assert.equal(r.sources.find((s) => s.id === "S2")!.publishedAt, null, "future date rejected");
   assert.equal(r.sources.find((s) => s.id === "S1")!.publishedAt, null, "no date stated → null, not the retrieval date");
-  assert.deepEqual(r.travelPulse.map((p) => p.title), ["Sohra road resurfacing", "Spring festival"]);
-  assert.equal(r.travelPulse[1]!.eventDate, "2027-03-14");
+  assert.deepEqual(r.travelPulse.map((p) => p.title), ["Spring festival", "Sohra road resurfacing"]);
+  assert.equal(r.travelPulse[0]!.eventDate, "2027-03-14");
 });
 
 test("coordinates only from the verified place list, approximate ones flagged", () => {
@@ -300,4 +300,55 @@ test("the run lock is released after a run, including a refused one", async () =
   assert.equal(out.ok, false);
   const claim = await acquireRunLock(cacheKey("Shillong", RESEARCH_CONFIG.version), 60);
   assert.ok(claim.ok, "lock was released");
+});
+
+test("Travel Pulse: upcoming events soonest first, then reports newest first; old reports labelled earlier", () => {
+  const cited = [
+    { id: "S1", url: "https://news.example.in/a", title: "A" },
+    { id: "S2", url: "https://news.example.in/b", title: "B" },
+    { id: "S3", url: "https://news.example.in/c", title: "C" },
+    { id: "S4", url: "https://events.example.in/d", title: "D" },
+  ];
+  const pulse = (title: string, kind: string, eventDate: string | null, src: string) => ({ title, summary: `${title}.`, kind, eventDate, sourceIds: [src] });
+  const extraction = {
+    experiences: [],
+    travelPulse: [
+      pulse("June landslide closes road", "recently_reported", "2026-06-21", "S1"),
+      pulse("Road partly reopened", "recently_reported", null, "S2"),
+      pulse("Winter festival", "upcoming_event", "2026-12-17", "S4"),
+      pulse("Archery contest", "upcoming_event", "2026-12-11", "S4"),
+      pulse("Night closures announced", "recently_reported", null, "S3"),
+    ],
+    sources: [
+      { id: "S1", publishedAt: "2026-06-21", publisher: null },
+      { id: "S2", publishedAt: "2026-08-10", publisher: null },
+      { id: "S3", publishedAt: "2026-11-23", publisher: null },
+    ],
+  };
+  const r = assembleResult({ destination: "Dawki", state: "Meghalaya", citedSources: cited, extraction, model: "mock", searchCalls: 2, now: NOW, researchId: "r2" });
+  assert.deepEqual(
+    r.travelPulse.map((p) => `${p.freshness} ${p.datedOn} ${p.title}`),
+    [
+      "upcoming 2026-12-11 Archery contest",
+      "upcoming 2026-12-17 Winter festival",
+      "recent 2026-11-23 Night closures announced",
+      "earlier 2026-08-10 Road partly reopened",
+      "earlier 2026-06-21 June landslide closes road",
+    ],
+  );
+  assert.deepEqual(r.travelPulse.map((p) => p.id), ["pulse-1", "pulse-2", "pulse-3", "pulse-4", "pulse-5"]);
+});
+
+test("Travel Pulse is ordered before it is capped, so newer items aren't cut for older ones", () => {
+  const cited = Array.from({ length: 7 }, (_, i) => ({ id: `S${i + 1}`, url: `https://news.example.in/${i}`, title: `T${i}` }));
+  const extraction = {
+    experiences: [],
+    // oldest first, as a model might list them
+    travelPulse: cited.map((c, i) => ({ title: `Report ${i}`, summary: "x.", kind: "recently_reported", eventDate: null, sourceIds: [c.id] })),
+    sources: cited.map((c, i) => ({ id: c.id, publishedAt: `2026-0${i + 3}-01`, publisher: null })),
+  };
+  const r = assembleResult({ destination: "Dawki", state: "Meghalaya", citedSources: cited, extraction, model: "mock", searchCalls: 2, now: NOW, researchId: "r3" });
+  assert.equal(r.travelPulse.length, RESEARCH_CONFIG.maxPulseItems);
+  assert.equal(r.travelPulse[0]!.title, "Report 6", "newest kept and first");
+  assert.ok(!r.travelPulse.some((p) => p.title === "Report 0" || p.title === "Report 1"), "the two oldest are the ones dropped");
 });

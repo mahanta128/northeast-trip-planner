@@ -270,7 +270,8 @@ export function assembleResult(input: AssembleInput): ResearchResult {
   const experiences = [...merged.values()].slice(0, RESEARCH_CONFIG.maxExperiences);
 
   // Travel Pulse: only items with dated evidence (recent source date or a stated event date in range).
-  const pulse: PulseItem[] = [];
+  // All eligible items are collected, ordered (upcoming soonest first, then reports newest first), then capped.
+  const eligible: Omit<PulseItem, "id">[] = [];
   const seenPulse = new Set<string>();
   for (const p of (Array.isArray(raw.travelPulse) ? raw.travelPulse : []) as RawPulse[]) {
     const title = cleanText(p?.title, 120);
@@ -284,9 +285,25 @@ export function assembleResult(input: AssembleInput): ResearchResult {
     const key = canonicalName(title);
     if (seenPulse.has(key)) continue;
     seenPulse.add(key);
-    pulse.push({ id: `pulse-${pulse.length + 1}`, title, summary, kind, eventDate, sourceIds });
-    if (pulse.length >= RESEARCH_CONFIG.maxPulseItems) break;
+    let datedOn: string;
+    let freshness: PulseItem["freshness"];
+    if (kind === "upcoming_event") {
+      datedOn = eventDate!;
+      freshness = "upcoming";
+    } else {
+      const dates = sourceIds.map((id) => byId.get(id)?.publishedAt).filter((d): d is string => d != null);
+      if (eventDate) dates.push(eventDate); // a stated event date (may be in the coming days, e.g. a planned closure)
+      datedOn = dates.sort().at(-1)!; // eligibility above guarantees at least one date
+      freshness = daysBetween(datedOn, today) <= RESEARCH_CONFIG.pulseRecentDays ? "recent" : "earlier";
+    }
+    eligible.push({ title, summary, kind, eventDate, datedOn, freshness, sourceIds });
   }
+  const rank = { upcoming: 0, recent: 1, earlier: 2 } as const;
+  eligible.sort((a, b) =>
+    rank[a.freshness] - rank[b.freshness] ||
+    (a.freshness === "upcoming" ? a.datedOn.localeCompare(b.datedOn) : b.datedOn.localeCompare(a.datedOn)),
+  );
+  const pulse: PulseItem[] = eligible.slice(0, RESEARCH_CONFIG.maxPulseItems).map((p, i) => ({ id: `pulse-${i + 1}`, ...p }));
 
   // Keep only sources that something references.
   const used = new Set([...experiences.flatMap((e) => e.sourceIds), ...pulse.flatMap((p) => p.sourceIds)]);

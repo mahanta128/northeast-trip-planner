@@ -70,6 +70,14 @@ export interface PulseItem {
   kind: Exclude<EvidenceKind, "established">;
   /** Date of the reported event (yyyy-mm-dd) when stated; distinct from publication date. */
   eventDate: string | null;
+  /**
+   * The date this item is placed and labelled by (yyyy-mm-dd): the event date
+   * for upcoming events; otherwise the latest of the sources' publication
+   * dates and a past event date. Never a retrieval date.
+   */
+  datedOn: string;
+  /** upcoming: a future event. recent: dated within the last ~3 months. earlier: older, may be out of date. */
+  freshness: "upcoming" | "recent" | "earlier";
   sourceIds: string[];
 }
 
