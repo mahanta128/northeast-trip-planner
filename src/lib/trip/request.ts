@@ -29,3 +29,19 @@ export const TRIP_DEFAULTS = {
   /** Flexible dates assume travel about three weeks from today (drives season/permit context). */
   flexibleLeadDays: 21,
 };
+
+/** Reads optional trip preferences (days, travellers, budget, start) from URL params, falling back to defaults. */
+export function parseTripPreferences(get: (key: string) => string | null | undefined): Pick<TripRequest, "days" | "travelers" | "budget" | "startDate"> {
+  const int = (v: string | null | undefined, min: number, max: number, fallback: number) => {
+    const n = parseInt(v ?? "", 10);
+    return Number.isFinite(n) && n >= min && n <= max ? n : fallback;
+  };
+  const budget = (get("budget") ?? "") as BudgetKey;
+  const start = (get("start") ?? "").slice(0, 10);
+  return {
+    days: int(get("days"), 2, 14, TRIP_DEFAULTS.days),
+    travelers: int(get("travellers"), 1, 10, TRIP_DEFAULTS.travelers),
+    budget: BUDGET_KEYS.includes(budget) ? budget : TRIP_DEFAULTS.budget,
+    startDate: /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : undefined,
+  };
+}

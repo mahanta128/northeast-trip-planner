@@ -67,6 +67,8 @@ export const NE_DESTINATIONS: NEDestination[] = [
   { name: "Cherrapunji", state: "Meghalaya", aliases: ["Sohra", "Cherrapunjee"] },
   { name: "Dawki", state: "Meghalaya" },
   { name: "Mawlynnong", state: "Meghalaya" },
+  { name: "Nongjrong", state: "Meghalaya" },
+  { name: "Wari Chora", state: "Meghalaya", aliases: ["Warichora"] },
   { name: "Mawsynram", state: "Meghalaya" },
   { name: "Jowai", state: "Meghalaya" },
   { name: "Laitlum", state: "Meghalaya" },

@@ -11,6 +11,8 @@ interface Props {
   placeholder?: string;
   name: string;
   inputRef?: React.Ref<HTMLInputElement>;
+  /** Smaller text for dense toolbars (Explorer top bar). */
+  compact?: boolean;
 }
 
 /**
@@ -18,7 +20,7 @@ interface Props {
  * ↑/↓ move through suggestions, Enter picks one, Escape closes the list.
  * Free text is always allowed — suggestions only help.
  */
-export default function PlaceCombobox({ label, value, onChange, suggestions, placeholder, name, inputRef }: Props) {
+export default function PlaceCombobox({ label, value, onChange, suggestions, placeholder, name, inputRef, compact = false }: Props) {
   const id = useId();
   const inputId = `${id}-input`;
   const listId = `${id}-list`;
@@ -56,7 +58,7 @@ export default function PlaceCombobox({ label, value, onChange, suggestions, pla
 
   return (
     <div className="relative min-w-0 flex-1">
-      <label htmlFor={inputId} className="block text-[13px] leading-none text-ink-muted mb-1.5">
+      <label htmlFor={inputId} className={`block ${compact ? "text-[11.5px] mb-1" : "text-[13px] mb-1.5"} leading-none text-ink-muted`}>
         {label}
       </label>
       <input
@@ -83,7 +85,7 @@ export default function PlaceCombobox({ label, value, onChange, suggestions, pla
           closeTimer.current = setTimeout(() => setOpen(false), 120);
         }}
         onKeyDown={onKeyDown}
-        className="w-full bg-transparent text-[17px] sm:text-[18px] text-ink placeholder:text-ink-muted/60 outline-none"
+        className={`w-full bg-transparent ${compact ? "text-[15px]" : "text-[17px] sm:text-[18px]"} text-ink placeholder:text-ink-muted/60 outline-none`}
       />
       <ul
         id={listId}

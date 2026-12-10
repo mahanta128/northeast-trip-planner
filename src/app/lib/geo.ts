@@ -12,6 +12,7 @@ export const CITY_COORDS: Record<string, [number, number]> = {
   Shillong:        [25.5788, 91.8933],
   Cherrapunji:     [25.2744, 91.7254],
   Sohra:           [25.2744, 91.7254],
+  Cherrapunjee:    [25.2744, 91.7254], // common spelling of Cherrapunji / Sohra
   Dawki:           [25.1897, 92.0204],
   Mawlynnong:      [25.2036, 91.9716],
   Mawsynram:       [25.2987, 91.5827],
@@ -75,6 +76,16 @@ export const CITY_COORDS: Record<string, [number, number]> = {
 };
 
 /** Resolves a free-text place name to known coordinates, or null if we don't have a verified match. */
+/** Exact (case-insensitive) lookup only — no partial matches. Used where a wrong guess would mislead. */
+export function resolveCoordsExact(name: string): [number, number] | null {
+  const clean = name.split(",")[0]!.trim().toLowerCase();
+  if (!clean) return null;
+  for (const [k, v] of Object.entries(CITY_COORDS)) {
+    if (k.toLowerCase() === clean) return v;
+  }
+  return null;
+}
+
 export function resolveCoords(name: string): [number, number] | null {
   const clean = name.split(",")[0]!.trim();
   if (!clean) return null;

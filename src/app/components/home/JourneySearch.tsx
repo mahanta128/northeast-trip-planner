@@ -4,12 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeftRight, ArrowRight } from "lucide-react";
 import PlaceCombobox from "./PlaceCombobox";
-import {
-  DESTINATION_SUGGESTIONS,
-  ORIGIN_SUGGESTIONS,
-  isPlannerState,
-  resolveNortheastDestination,
-} from "@/lib/places/northeast";
+import { DESTINATION_SUGGESTIONS, ORIGIN_SUGGESTIONS } from "@/lib/places/northeast";
+import { exploreUrl, validateJourney } from "@/lib/explorer/journey";
 
 interface Props {
   from: string;
@@ -19,9 +15,8 @@ interface Props {
 }
 
 /**
- * Origin → destination search. "Plan journey" goes to /plan, which creates
- * the trip straight away (stated defaults for length, group and budget,
- * adjustable on the results page). Live route search is a later phase.
+ * Origin → destination search. "Plan journey" opens the Travel Explorer
+ * (/explore) for that journey, on the Transport section.
  */
 export default function JourneySearch({ from, to, onFromChange, onToChange }: Props) {
   const router = useRouter();
@@ -35,20 +30,10 @@ export default function JourneySearch({ from, to, onFromChange, onToChange }: Pr
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const origin = from.trim();
-    const destination = to.trim();
-    if (!origin) return setError("Enter where you're starting from.");
-    if (!destination) return setError("Enter a destination in Northeast India.");
-    const resolved = resolveNortheastDestination(destination);
-    if (!resolved) {
-      return setError("Choose a destination in Northeast India — try a town like Tawang or a state like Meghalaya.");
-    }
-    if (!isPlannerState(resolved.state)) {
-      return setError(`${resolved.state} trips are coming soon — try another Northeast state for now.`);
-    }
+    const check = validateJourney(from, to);
+    if (!check.ok) return setError(check.error);
     setError("");
-    const params = new URLSearchParams({ from: origin, to: destination });
-    router.push(`/plan?${params.toString()}`);
+    router.push(exploreUrl(check.origin, check.destination.name));
   }
 
   return (

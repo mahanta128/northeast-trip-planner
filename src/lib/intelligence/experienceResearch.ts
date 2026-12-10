@@ -1,0 +1,104 @@
+/**
+ * Bounded experience-research workflow (no open-ended agent loop):
+ *   1 understand  → coverage check (destination, state, pilot)
+ *   2 discover    → two focused web-search calls in parallel (guide + recent/upcoming), capped tool calls
+ *   3 extract     → one structured-output call
+ *   4–6 validate, de-duplicate, classify → assembleResult (server-side rules)
+ *   7 store       → cache (24 h)
+ *   8 present     → validated ResearchResult
+ * Three provider calls per fresh run (four at most: the guide search is
+ * re-tried once only if it returns no citations); it always terminates
+ * with a result or an error. Failures are never cached and never replaced with
+ * made-up results.
+ */
+import { randomUUID } from "node:crypto";
+import { PILOT_DESTINATIONS, RESEARCH_CONFIG } from "./config";
+import { checkCoverage } from "./coverage";
+import { cacheKey, dedupeInflight, getCached, setCached } from "./cache";
+import { mergeDiscoveries, ResearchProviderError, type ResearchProvider } from "./researchProvider";
+import { assembleResult } from "./validation";
+import type { CoverageCheck, ResearchResult, ResearchStage } from "./types";
+
+export type RunOutcome =
+  | { ok: true; result: ResearchResult; cached: boolean }
+  | { ok: false; code: string; error: string; coverage?: CoverageCheck };
+
+export function lookupCachedResearch(destination: unknown, state?: unknown): { coverage: CoverageCheck; result: ResearchResult | null } {
+  const coverage = checkCoverage(destination, state);
+  if (coverage.status !== "pilot") return { coverage, result: null };
+  return { coverage, result: getCached(cacheKey(coverage.destination!, RESEARCH_CONFIG.version)) };
+}
+
+export async function runExperienceResearch(opts: {
+  destination: unknown;
+  state?: unknown;
+  provider: () => ResearchProvider;
+  onStage?: (s: ResearchStage) => void;
+  /** Called only when a fresh (paid) run is about to start; return false to refuse (rate limit). */
+  allowFreshRun?: () => boolean;
+  signal?: AbortSignal;
+  now?: () => Date;
+}): Promise<RunOutcome> {
+  const now = opts.now ?? (() => new Date());
+  const stage = opts.onStage ?? (() => {});
+  stage("checking");
+
+  const coverage = checkCoverage(opts.destination, opts.state);
+  if (coverage.status !== "pilot") return { ok: false, code: coverage.status, error: coverage.message, coverage };
+  const destination = coverage.destination!;
+  const state = coverage.state!;
+  const key = cacheKey(destination, RESEARCH_CONFIG.version);
+
+  const cached = getCached(key);
+  if (cached) return { ok: true, result: cached, cached: true };
+
+  const { promise, joined } = dedupeInflight(key, async () => {
+    if (opts.allowFreshRun && !opts.allowFreshRun()) {
+      throw new ResearchProviderError("Too many research requests right now. Please try again later.", "rate_limited");
+    }
+    // A shared run isn't tied to one client's connection: it finishes and is cached even if that client leaves.
+    const controller = new AbortController();
+    const provider = opts.provider();
+    const today = now().toISOString().slice(0, 10);
+    stage("discovering");
+    const base = { searchName: PILOT_DESTINATIONS[destination]!.searchName, state, today };
+    const guideRun = async () => {
+      try {
+        return await provider.discover({ ...base, facet: "guide" }, controller.signal);
+      } catch (e) {
+        // Exactly one re-try, and only when search came back without citations (seen occasionally in testing).
+        if (!(e instanceof ResearchProviderError) || e.code !== "bad_output") throw e;
+        return provider.discover({ ...base, facet: "guide" }, controller.signal);
+      }
+    };
+    // The "recent" search is optional: nothing recent and dated is a valid outcome, never filled in.
+    const recentRun = provider.discover({ ...base, facet: "recent" }, controller.signal).then(
+      (r) => ({ ok: true as const, r }),
+      () => ({ ok: false as const }),
+    );
+    const [guide, recent] = await Promise.all([guideRun(), recentRun]);
+    const found = mergeDiscoveries(recent.ok ? [guide, recent.r] : [guide]);
+    const discoveryWarnings = recent.ok ? [] : ["The search for recent updates and events didn't return cited results."];
+    stage("extracting");
+    const extraction = await provider.extract({ destination, state, today, notes: found.notes, sources: found.citedSources }, controller.signal);
+    stage("organising");
+    const result = assembleResult({
+      destination, state, citedSources: found.citedSources, extraction,
+      model: provider.model, searchCalls: found.searchCalls, now: now(), researchId: randomUUID(),
+    });
+    result.warnings.push(...discoveryWarnings);
+    if (result.experiences.length > 0) setCached(key, result); // don't cache empty runs
+    return result;
+  });
+  if (joined) stage("waiting");
+
+  try {
+    const result = await promise;
+    return { ok: true, result, cached: false };
+  } catch (e) {
+    if (e instanceof ResearchProviderError) {
+      return { ok: false, code: e.code, error: e.message };
+    }
+    return { ok: false, code: "provider_error", error: "Research failed. Please try again later." };
+  }
+}

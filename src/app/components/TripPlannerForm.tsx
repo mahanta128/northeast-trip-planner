@@ -1,14 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { flushSync } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { format, addDays, parseISO } from "date-fns";
-import { useRouter } from "next/navigation";
 import { TRIP_DEFAULTS, type BudgetKey, type TripRequest } from "@/lib/trip/request";
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import RhyeChat, { RhinoIcon } from "./RhyeChat";
+import { RhinoIcon } from "./RhyeChat";
 import { PremiumIcon, InlineIcon } from "./ui/Icon";
 import {
   computeBudget, getSeasonData, PERMIT_INFO, getFestivals,
@@ -55,11 +54,11 @@ const BUDGET_LEVELS = [
 
 /* ─── Types ───────────────────────────────────────────────── */
 
-interface TransportLeg {
+export interface TransportLeg {
   mode: string; leg: string; duration: string; cost: string;
 }
 
-interface TripPlan {
+export interface TripPlan {
   tripTitle: string;
   summary: string;
   tripFit: { score: string; summary: string; reasons: string[] };
@@ -71,7 +70,7 @@ interface TripPlan {
   inspirationNote?: string;
 }
 
-interface TripContext {
+export interface TripContext {
   days: number;
   travelers: number;
   origin: string;
@@ -124,7 +123,7 @@ function Pill({
 
 /* ─── Loading ─────────────────────────────────────────────── */
 
-function LoadingState({ origin, place }: { origin: string; place: string }) {
+export function LoadingState({ origin, place }: { origin: string; place: string }) {
   const [activeStep, setActiveStep] = useState(0);
 
   useEffect(() => {
@@ -904,7 +903,7 @@ function ConsciousTravelBlock() {
 
 /* ─── Results ─────────────────────────────────────────────── */
 
-function TripResults({ plan, context, onReset, onAskRhye }: { plan: TripPlan; context: TripContext | null; onReset: () => void; onAskRhye: () => void }) {
+export function TripResults({ plan, context, onReset, onAskRhye }: { plan: TripPlan; context: TripContext | null; onReset: () => void; onAskRhye: () => void }) {
   const mood = MOOD_THEMES[context?.destination ?? "Meghalaya"] ?? MOOD_THEMES["Meghalaya"]!;
 
   const scoreNum     = parseInt(plan.tripFit.score);
@@ -1783,7 +1782,7 @@ function travelStyleFor(n: number): string {
   return n === 1 ? "Private / Solo" : n === 2 ? "Romantic / Couples" : n === 3 ? "Family" : "Group";
 }
 
-function buildContext(req: TripRequest): TripContext {
+export function buildContext(req: TripRequest): TripContext {
   const flexible = !req.startDate;
   const start = req.startDate ? parseISO(req.startDate) : addDays(new Date(), TRIP_DEFAULTS.flexibleLeadDays);
   const end = addDays(start, req.days - 1);
@@ -1810,7 +1809,7 @@ function buildContext(req: TripRequest): TripContext {
   };
 }
 
-async function requestPlan(req: TripRequest, ctx: TripContext, signal?: AbortSignal): Promise<{ plan?: TripPlan; error?: string }> {
+export async function requestPlan(req: TripRequest, ctx: TripContext, signal?: AbortSignal): Promise<{ plan?: TripPlan; error?: string }> {
   const budgetMeta = BUDGET_LEVELS.find((l) => l.key === req.budget);
   try {
     const res = await fetch("/api/plan", {
@@ -1849,7 +1848,81 @@ async function requestPlan(req: TripRequest, ctx: TripContext, signal?: AbortSig
   }
 }
 
-function AdjustTripBar({
+/** Trip details (dates, length, travellers, budget). Used by "Adjust trip" and the Trips panel. */
+export function TripDetailsForm({
+  value, onSubmit, submitLabel, compact = false,
+}: {
+  value: TripRequest;
+  onSubmit: (req: TripRequest) => void;
+  submitLabel: string;
+  /** Single-column layout for the narrow Explorer panel. */
+  compact?: boolean;
+}) {
+  const [draft, setDraft] = useState<TripRequest>(value);
+  const field = "w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[15px] text-ink focus:outline-2 focus:outline-brand";
+
+  return (
+    <form
+      className={compact
+        ? "grid grid-cols-2 gap-3"
+        : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end"}
+      onSubmit={(e) => { e.preventDefault(); onSubmit(draft); }}
+    >
+      <label className={compact ? "col-span-2 block" : "block"}>
+        <span className="mb-1.5 block text-[13px] text-ink-muted">Start date (optional)</span>
+        <input
+          type="date"
+          className={field}
+          value={draft.startDate ?? ""}
+          min={format(new Date(), "yyyy-MM-dd")}
+          onChange={(e) => setDraft({ ...draft, startDate: e.target.value || undefined })}
+        />
+      </label>
+      <label className="block">
+        <span className="mb-1.5 block text-[13px] text-ink-muted">Trip length</span>
+        <select className={field} value={draft.days} onChange={(e) => setDraft({ ...draft, days: Number(e.target.value) })}>
+          {Array.from({ length: 13 }, (_, i) => i + 2).map((d) => <option key={d} value={d}>{d} days</option>)}
+        </select>
+      </label>
+      <label className="block">
+        <span className="mb-1.5 block text-[13px] text-ink-muted">Travellers</span>
+        <select className={field} value={draft.travelers} onChange={(e) => setDraft({ ...draft, travelers: Number(e.target.value) })}>
+          {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} {n === 1 ? "traveller" : "travellers"}</option>)}
+        </select>
+      </label>
+      <label className={compact ? "col-span-2 block" : "block"}>
+        <span className="mb-1.5 block text-[13px] text-ink-muted">Budget</span>
+        <select className={field} value={draft.budget} onChange={(e) => setDraft({ ...draft, budget: e.target.value as BudgetKey })}>
+          {BUDGET_LEVELS.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
+        </select>
+      </label>
+      <button
+        type="submit"
+        className={`${compact ? "col-span-2 " : ""}rounded-full bg-brand px-6 py-3 text-[15px] font-semibold text-white hover:bg-brand-hover transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}
+      >
+        {submitLabel}
+      </button>
+    </form>
+  );
+}
+
+export function budgetLabel(key: BudgetKey): string {
+  return BUDGET_LEVELS.find((b) => b.key === key)?.label ?? key;
+}
+
+/** One-line summary chips of a trip request. */
+export function tripSummary(request: TripRequest, context: TripContext): string[] {
+  return [
+    request.place !== request.destination ? `${request.place}, ${request.destination}` : request.destination,
+    `From ${request.origin}`,
+    `${request.days} days`,
+    `${request.travelers} traveller${request.travelers !== 1 ? "s" : ""}`,
+    budgetLabel(request.budget),
+    context.datesLabel ?? `${context.startDateFormatted} – ${context.endDateFormatted}`,
+  ];
+}
+
+export function AdjustTripBar({
   request, context, onRegenerate,
 }: {
   request: TripRequest;
@@ -1857,31 +1930,19 @@ function AdjustTripBar({
   onRegenerate: (req: TripRequest) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<TripRequest>(request);
-
-  const summary = [
-    request.place !== request.destination ? `${request.place}, ${request.destination}` : request.destination,
-    `From ${request.origin}`,
-    `${request.days} days`,
-    `${request.travelers} traveller${request.travelers !== 1 ? "s" : ""}`,
-    BUDGET_LEVELS.find((b) => b.key === request.budget)?.label ?? request.budget,
-    context.datesLabel ?? `${context.startDateFormatted} – ${context.endDateFormatted}`,
-  ];
-
-  const field = "w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[15px] text-ink focus:outline-2 focus:outline-brand";
 
   return (
     <section aria-label="Trip details" className="print-hide border-b border-line bg-surface">
       <div className="mx-auto max-w-[1280px] px-5 sm:px-8 lg:px-12 py-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <ul className="flex flex-wrap gap-2" aria-label="Trip assumptions">
-            {summary.map((s) => (
+            {tripSummary(request, context).map((s) => (
               <li key={s} className="rounded-full bg-sage/70 px-3 py-1.5 text-[13px] text-ink">{s}</li>
             ))}
           </ul>
           <button
             type="button"
-            onClick={() => { setDraft(request); setOpen((o) => !o); }}
+            onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
             className="self-start sm:self-auto shrink-0 rounded-full border border-brand px-4 py-2 text-[14px] font-medium text-brand hover:bg-brand hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
@@ -1893,176 +1954,102 @@ function AdjustTripBar({
             Created with default details. Add your dates, group size and budget for a more accurate plan.
           </p>
         )}
-
         {open && (
-          <form
-            className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end"
-            onSubmit={(e) => { e.preventDefault(); setOpen(false); onRegenerate(draft); }}
-          >
-            <label className="block">
-              <span className="mb-1.5 block text-[13px] text-ink-muted">Start date (optional)</span>
-              <input
-                type="date"
-                className={field}
-                value={draft.startDate ?? ""}
-                min={format(new Date(), "yyyy-MM-dd")}
-                onChange={(e) => setDraft({ ...draft, startDate: e.target.value || undefined })}
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-[13px] text-ink-muted">Trip length</span>
-              <select className={field} value={draft.days} onChange={(e) => setDraft({ ...draft, days: Number(e.target.value) })}>
-                {Array.from({ length: 13 }, (_, i) => i + 2).map((d) => <option key={d} value={d}>{d} days</option>)}
-              </select>
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-[13px] text-ink-muted">Travellers</span>
-              <select className={field} value={draft.travelers} onChange={(e) => setDraft({ ...draft, travelers: Number(e.target.value) })}>
-                {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} {n === 1 ? "traveller" : "travellers"}</option>)}
-              </select>
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-[13px] text-ink-muted">Budget</span>
-              <select className={field} value={draft.budget} onChange={(e) => setDraft({ ...draft, budget: e.target.value as BudgetKey })}>
-                {BUDGET_LEVELS.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
-              </select>
-            </label>
-            <button
-              type="submit"
-              className="rounded-full bg-brand px-6 py-3 text-[15px] font-semibold text-white hover:bg-brand-hover transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-            >
-              Regenerate trip
-            </button>
-          </form>
+          <div className="mt-4">
+            <TripDetailsForm
+              value={request}
+              submitLabel="Regenerate trip"
+              onSubmit={(next) => { setOpen(false); onRegenerate(next); }}
+            />
+          </div>
         )}
       </div>
     </section>
   );
 }
 
-/* ─── Root component ──────────────────────────────────────── */
+/* ─── Trip generator hook ─────────────────────────────────── */
+
+export type TripStatus = "idle" | "loading" | "ready" | "error";
 
 /**
- * Generates a trip as soon as it mounts, from the homepage search
- * (origin + destination) plus stated defaults. The results are the
- * existing Journey Dossier; "Adjust trip" regenerates with new details.
+ * Holds one trip's generation state. Generation runs only when generate()
+ * is called (a paid OpenAI call); a newer call or unmount aborts the older
+ * request so only the latest result is ever applied.
  */
-export default function TripPlannerForm({ initialRequest }: { initialRequest: TripRequest }) {
-  const router = useRouter();
-  const [request, setRequest]         = useState<TripRequest>(initialRequest);
-  const [tripContext, setTripContext] = useState<TripContext>(() => buildContext(initialRequest));
-  const [loading, setLoading]         = useState(true);
-  const [plan, setPlan]               = useState<TripPlan | null>(null);
-  const [error, setError]             = useState("");
-  const [rhyeOpen, setRhyeOpen]       = useState(false);
+export function useTripGenerator(initialRequest: TripRequest) {
+  const [request, setRequest] = useState<TripRequest>(initialRequest);
+  const [context, setContext] = useState<TripContext>(() => buildContext(initialRequest));
+  const [status, setStatus]   = useState<TripStatus>("idle");
+  const [plan, setPlan]       = useState<TripPlan | null>(null);
+  const [error, setError]     = useState("");
+  const abortRef = useRef<AbortController | null>(null);
 
-  // First generation on mount. Aborted on unmount (incl. React dev double-mount),
-  // so only one request's result is ever applied.
-  useEffect(() => {
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const generate = useCallback(async (next: TripRequest) => {
+    abortRef.current?.abort();
     const controller = new AbortController();
-    requestPlan(initialRequest, buildContext(initialRequest), controller.signal).then((r) => {
-      if (controller.signal.aborted) return;
-      if (r.plan) setPlan(r.plan);
-      if (r.error) setError(r.error);
-      setLoading(false);
-    });
-    return () => controller.abort();
-  }, [initialRequest]);
-
-  async function regenerate(next: TripRequest) {
+    abortRef.current = controller;
     const ctx = buildContext(next);
     setRequest(next);
-    setTripContext(ctx);
+    setContext(ctx);
     setPlan(null);
     setError("");
-    setLoading(true);
-    window.scrollTo({ top: 0 });
-    // Keep the URL in step so a refresh or shared link reproduces this trip.
-    const params = new URLSearchParams({ from: next.origin, to: next.place, days: String(next.days), travellers: String(next.travelers), budget: next.budget });
-    if (next.startDate) params.set("start", next.startDate);
-    window.history.replaceState(null, "", `/plan?${params.toString()}`);
-    const r = await requestPlan(next, ctx);
-    if (r.plan) setPlan(r.plan);
-    if (r.error) setError(r.error);
-    setLoading(false);
-  }
+    setStatus("loading");
+    const r = await requestPlan(next, ctx, controller.signal);
+    if (controller.signal.aborted) return;
+    if (r.plan) {
+      setPlan(r.plan);
+      setStatus("ready");
+    } else {
+      setError(r.error || "Something went wrong.");
+      setStatus("error");
+    }
+  }, []);
 
-  const rhyeTripContext: Record<string, unknown> = plan ? {
-    destination:  tripContext.destination,
-    origin:       tripContext.origin,
-    dates:        tripContext.datesLabel ?? `${tripContext.startDateFormatted} – ${tripContext.endDateFormatted}`,
-    days:         tripContext.days,
-    travelers:    tripContext.travelers,
-    travelStyle:  tripContext.travelStyle,
-    budget:       tripContext.budget?.formatted,
-    season:       tripContext.season?.name,
-    seasonNote:   tripContext.season?.weather,
-    permit:       tripContext.permit,
-    festivals:    tripContext.festivals?.map((f) => f.name),
+  /** Update preferences without generating (e.g. before the first trip). */
+  const updateRequest = useCallback((next: TripRequest) => {
+    setRequest(next);
+    setContext(buildContext(next));
+  }, []);
+
+  const reset = useCallback(() => {
+    abortRef.current?.abort();
+    setPlan(null);
+    setError("");
+    setStatus("idle");
+  }, []);
+
+  return useMemo(
+    () => ({ request, context, status, plan, error, generate, updateRequest, reset }),
+    [request, context, status, plan, error, generate, updateRequest, reset],
+  );
+}
+
+export type TripGenerator = ReturnType<typeof useTripGenerator>;
+
+/** Trip context passed to RHYE so it can answer questions about the generated trip. */
+export function buildRhyeTripContext(plan: TripPlan | null, ctx: TripContext): Record<string, unknown> {
+  if (!plan) return {};
+  return {
+    destination:  ctx.destination,
+    origin:       ctx.origin,
+    dates:        ctx.datesLabel ?? `${ctx.startDateFormatted} – ${ctx.endDateFormatted}`,
+    days:         ctx.days,
+    travelers:    ctx.travelers,
+    travelStyle:  ctx.travelStyle,
+    budget:       ctx.budget?.formatted,
+    season:       ctx.season?.name,
+    seasonNote:   ctx.season?.weather,
+    permit:       ctx.permit,
+    festivals:    ctx.festivals?.map((f) => f.name),
     tripTitle:    plan.tripTitle,
     summary:      plan.summary,
     transport:    plan.transport,
     stay:         plan.stay,
     itinerary:    plan.itinerary,
     realityCheck: plan.realityCheck,
-    mustVisit:    tripContext.inspirationLocations?.map((l) => l.name),
-  } : {};
-
-  return (
-    <>
-      {loading ? (
-        <LoadingState origin={request.origin} place={request.place} />
-      ) : error || !plan ? (
-        <div className="mx-auto max-w-md px-5 pt-20 pb-28 text-center" role="alert">
-          <h1 className="text-[1.5rem] font-bold text-ink">We couldn&apos;t create this trip</h1>
-          <p className="mt-2 text-[15px] text-ink-muted">{error || "Something went wrong."}</p>
-          <div className="mt-7 flex justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => regenerate(request)}
-              className="rounded-full bg-brand px-6 py-3 text-[15px] font-semibold text-white hover:bg-brand-hover transition-colors"
-            >
-              Try again
-            </button>
-            <button
-              type="button"
-              onClick={() => router.push("/")}
-              className="rounded-full border border-line px-6 py-3 text-[15px] font-medium text-ink hover:bg-sage transition-colors"
-            >
-              New search
-            </button>
-          </div>
-        </div>
-      ) : (
-        <>
-          <AdjustTripBar key={JSON.stringify(request)} request={request} context={tripContext} onRegenerate={regenerate} />
-          <TripResults plan={plan} context={tripContext} onReset={() => router.push("/")} onAskRhye={() => setRhyeOpen(true)} />
-        </>
-      )}
-
-      {/* ── RHYE Floating Action Button (results only) ── */}
-      <AnimatePresence>
-        {plan && !rhyeOpen && !loading && (
-          <motion.button
-            key="rhye-fab"
-            type="button"
-            onClick={() => setRhyeOpen(true)}
-            initial={{ opacity: 0, scale: 0.7 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.7 }}
-            transition={{ duration: 0.22, ease: [0.25, 0.46, 0.45, 0.94] }}
-            whileHover={{ scale: 1.08, y: -2 }}
-            whileTap={{ scale: 0.95 }}
-            aria-label="Ask RHYE"
-            className="print-hide fixed bottom-5 right-5 md:bottom-6 md:right-6 z-[55] w-14 h-14 rounded-full flex items-center justify-center select-none cursor-pointer bg-brand"
-            style={{ boxShadow: "0 4px 18px rgba(36,84,56,0.35), 0 1px 3px rgba(0,0,0,0.10)" }}
-          >
-            <RhinoIcon size={30} />
-          </motion.button>
-        )}
-      </AnimatePresence>
-
-      <RhyeChat open={rhyeOpen} onClose={() => setRhyeOpen(false)} tripContext={rhyeTripContext} />
-    </>
-  );
+    mustVisit:    ctx.inspirationLocations?.map((l) => l.name),
+  };
 }

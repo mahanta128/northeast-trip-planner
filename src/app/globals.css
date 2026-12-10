@@ -28,7 +28,8 @@ html {
   --color-brand:       #245438;   /* forest green — primary brand colour */
   --color-brand-hover: #1B412B;
   --color-surface:     #FFFFFF;   /* primary background */
-  --color-surface-alt: #FAF9F5;   /* secondary background */
+  --color-surface-alt: #FAF9F5;
+  --color-workspace: #F5F6F4;   /* secondary background */
   --color-ink:         #202124;   /* primary text */
   --color-ink-muted:   #68716B;   /* secondary text */
   --color-sage:        #E8EEE5;   /* soft sage — chips, icon wells */
