@@ -4,7 +4,7 @@
  *   2 discover    → two focused web-search calls in parallel (guide + recent/upcoming), capped tool calls
  *   3 extract     → one structured-output call
  *   4–6 validate, de-duplicate, classify → assembleResult (server-side rules)
- *   7 store       → cache (24 h)
+ *   7 store       → Upstash cache (24 h) + Supabase archive (permanent)
  *   8 present     → validated ResearchResult
  * Three provider calls per fresh run (four at most: the guide search is
  * re-tried once only if it returns no citations); it always terminates
@@ -14,7 +14,8 @@
 import { randomUUID } from "node:crypto";
 import { PILOT_DESTINATIONS, RESEARCH_CONFIG } from "./config";
 import { checkCoverage } from "./coverage";
-import { acquireRunLock, cacheKey, dedupeInflight, getCached, releaseRunLock, setCached } from "./cache";
+import { acquireRunLock, cacheKey, dedupeInflight, releaseRunLock } from "./cache";
+import { readResearch, saveResearch } from "../storage/research";
 import { mergeDiscoveries, ResearchProviderError, type ResearchProvider } from "./researchProvider";
 import { assembleResult } from "./validation";
 import type { CoverageCheck, ResearchResult, ResearchStage } from "./types";
@@ -26,7 +27,8 @@ export type RunOutcome =
 export async function lookupCachedResearch(destination: unknown, state?: unknown): Promise<{ coverage: CoverageCheck; result: ResearchResult | null }> {
   const coverage = checkCoverage(destination, state);
   if (coverage.status !== "pilot") return { coverage, result: null };
-  return { coverage, result: await getCached(cacheKey(coverage.destination!, RESEARCH_CONFIG.version)) };
+  const destinationName = coverage.destination!;
+  return { coverage, result: await readResearch(cacheKey(destinationName, RESEARCH_CONFIG.version), destinationName, RESEARCH_CONFIG.version) };
 }
 
 /** A run lock outlives the longest possible run (route maxDuration is 180 s). */
@@ -61,7 +63,7 @@ export async function runExperienceResearch(opts: {
   const state = coverage.state!;
   const key = cacheKey(destination, RESEARCH_CONFIG.version);
 
-  const cached = await getCached(key);
+  const cached = await readResearch(key, destination, RESEARCH_CONFIG.version, now());
   if (cached) return { ok: true, result: cached, cached: true };
 
   let fromOtherInstance = false;
@@ -76,7 +78,7 @@ export async function runExperienceResearch(opts: {
       const deadline = Date.now() + (opts.waitForOtherRunMs ?? 150_000);
       while (Date.now() < deadline && !opts.signal?.aborted) {
         await sleep(opts.pollMs ?? 3000, opts.signal);
-        const shared = await getCached(key);
+        const shared = await readResearch(key, destination, RESEARCH_CONFIG.version, now());
         if (shared) { fromOtherInstance = true; return shared; }
       }
       throw new ResearchProviderError("Research for this destination is already in progress. Please try again in a minute.", "in_progress");
@@ -124,7 +126,7 @@ export async function runExperienceResearch(opts: {
       model: provider.model, searchCalls: found.searchCalls, now: now(), researchId: randomUUID(),
     });
     result.warnings.push(...discoveryWarnings);
-    if (result.experiences.length > 0) await setCached(key, result); // don't cache empty runs
+    if (result.experiences.length > 0) await saveResearch(key, result, now()); // Redis + Supabase; empty runs aren't kept
     return result;
   }
 

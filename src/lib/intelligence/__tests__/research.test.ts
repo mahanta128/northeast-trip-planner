@@ -11,6 +11,8 @@ import { mergeDiscoveries, notesFromResponse, ResearchProviderError, type Discov
 import { runExperienceResearch, lookupCachedResearch } from "../experienceResearch";
 import { __resetResearchStore, acquireRunLock, cacheBackend, cacheKey, releaseRunLock, setCached } from "../cache";
 import { RESEARCH_CONFIG } from "../config";
+import { __setResearchArchive, type ResearchArchive } from "../../storage/supabase";
+import type { ResearchResult } from "../types";
 
 const NOW = new Date("2026-12-10T08:00:00Z");
 
@@ -70,7 +72,7 @@ class MockProvider implements ResearchProvider {
   }
 }
 
-beforeEach(() => __resetResearchStore());
+beforeEach(() => { __resetResearchStore(); __setResearchArchive(null); });
 
 /* ── Test 1 / 2 / 3: source-backed results, alias normalisation, no duplicates ── */
 
@@ -351,4 +353,60 @@ test("Travel Pulse is ordered before it is capped, so newer items aren't cut for
   assert.equal(r.travelPulse.length, RESEARCH_CONFIG.maxPulseItems);
   assert.equal(r.travelPulse[0]!.title, "Report 6", "newest kept and first");
   assert.ok(!r.travelPulse.some((p) => p.title === "Report 0" || p.title === "Report 1"), "the two oldest are the ones dropped");
+});
+
+class FakeArchive implements ResearchArchive {
+  rows: ResearchResult[] = [];
+  fail = false;
+  async save(r: ResearchResult) { if (this.fail) return; this.rows.push(r); }
+  async findValid(destination: string, version: string, now: Date) {
+    if (this.fail) return null;
+    return this.rows.filter((r) => r.destination === destination && r.meta.configVersion === version && Date.parse(r.expiresAt) > now.getTime())
+      .sort((a, b) => b.researchedAt.localeCompare(a.researchedAt))[0] ?? null;
+  }
+}
+
+test("storage routing: a fresh run is cached in Redis and archived permanently", async () => {
+  const archive = new FakeArchive();
+  __setResearchArchive(archive);
+  const out = await runExperienceResearch({ destination: "Sohra", provider: () => new MockProvider(), now: () => NOW });
+  assert.ok(out.ok);
+  assert.equal(archive.rows.length, 1, "archived once");
+  assert.equal(archive.rows[0]!.destination, "Cherrapunji");
+  assert.ok((await lookupCachedResearch("Sohra")).result, "and cached");
+});
+
+test("storage routing: on a Redis miss, a still-valid archived run is served and copied back, without paying again", async () => {
+  const archive = new FakeArchive();
+  __setResearchArchive(archive);
+  await runExperienceResearch({ destination: "Sohra", provider: () => new MockProvider(), now: () => NOW });
+  __resetResearchStore(); // Redis lost its data (eviction, flush, new database)
+  const provider = new MockProvider();
+  const out = await runExperienceResearch({ destination: "Sohra", provider: () => provider, now: () => NOW });
+  assert.ok(out.ok);
+  if (out.ok) assert.equal(out.cached, true);
+  assert.equal(provider.calls.discover, 0, "served from the archive");
+  __setResearchArchive(null);
+  assert.ok((await lookupCachedResearch("Sohra")).result, "copied back into the cache");
+});
+
+test("storage routing: expired archived runs are never served", async () => {
+  const archive = new FakeArchive();
+  __setResearchArchive(archive);
+  await runExperienceResearch({ destination: "Dawki", provider: () => new MockProvider(), now: () => NOW });
+  __resetResearchStore();
+  const later = new Date(NOW.getTime() + 25 * 60 * 60 * 1000);
+  const provider = new MockProvider();
+  await runExperienceResearch({ destination: "Dawki", provider: () => provider, now: () => later });
+  assert.equal(provider.calls.discover, 1, "a fresh run, not the 25-hour-old one");
+  assert.equal(archive.rows.length, 2, "both runs kept in the archive");
+});
+
+test("storage routing: an archive outage never blocks research", async () => {
+  const archive = new FakeArchive();
+  archive.fail = true;
+  __setResearchArchive(archive);
+  const out = await runExperienceResearch({ destination: "Shillong", provider: () => new MockProvider(), now: () => NOW });
+  assert.ok(out.ok);
+  assert.ok((await lookupCachedResearch("Shillong")).result, "still cached in Redis");
 });
