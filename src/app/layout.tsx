@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import SmoothScrollProvider from "./components/SmoothScrollProvider";
 import { Analytics } from "@vercel/analytics/next";
+import TravelpayoutsDrive from "./components/TravelpayoutsDrive";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -32,6 +33,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <SmoothScrollProvider>{children}</SmoothScrollProvider>
         <Analytics />
+        <TravelpayoutsDrive />
       </body>
     </html>
   );
