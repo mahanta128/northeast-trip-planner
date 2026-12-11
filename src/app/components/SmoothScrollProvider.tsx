@@ -10,6 +10,9 @@ export default function SmoothScrollProvider({ children }: { children: React.Rea
       easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       orientation: "vertical",
       smoothWheel: true,
+      // Let inner scroll areas (the Explorer panel, RHYE chat, dropdowns) scroll natively
+      // instead of Lenis capturing the wheel for the whole page.
+      allowNestedScroll: true,
     });
 
     function raf(time: number) {
