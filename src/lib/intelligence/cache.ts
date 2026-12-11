@@ -187,3 +187,34 @@ export function __resetResearchStore(): void {
   memory.hits.clear();
   inflight.clear();
 }
+
+// ── Small JSON cache for other features (e.g. flight fares) ─────────────────
+
+const kvMemory: Map<string, { value: unknown; expires: number }> =
+  ((globalThis as unknown as { __rhyeKv?: Map<string, { value: unknown; expires: number }> }).__rhyeKv ??= new Map());
+
+/** Reads a JSON value cached under `rhye:<key>`; a Redis error counts as a miss. */
+export async function kvGet<T>(key: string, now = Date.now()): Promise<T | null> {
+  const r = redis();
+  if (r) {
+    try { return ((await r.get<T>(`rhye:${key}`)) ?? null); } catch { return null; }
+  }
+  const hit = kvMemory.get(key);
+  if (!hit || hit.expires <= now) { kvMemory.delete(key); return null; }
+  return hit.value as T;
+}
+
+/** Caches a JSON value under `rhye:<key>` for `ttlSeconds`; failures are ignored (the cache is optional). */
+export async function kvSet(key: string, value: unknown, ttlSeconds: number, now = Date.now()): Promise<void> {
+  const r = redis();
+  if (r) {
+    try { await r.set(`rhye:${key}`, value, { ex: Math.max(1, Math.round(ttlSeconds)) }); } catch { /* optional */ }
+    return;
+  }
+  kvMemory.set(key, { value, expires: now + ttlSeconds * 1000 });
+}
+
+/** Test helper (in-memory backend only). */
+export function __resetKv(): void {
+  kvMemory.clear();
+}

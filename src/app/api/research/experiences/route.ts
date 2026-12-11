@@ -9,7 +9,7 @@
  * one shared run per destination, per-IP and per-instance hourly caps on fresh
  * (paid) runs. Each POST writes one "[research]" log line (see runLog.ts). Cache, run lock and limits use Upstash Redis when configured — see src/lib/intelligence/cache.ts.
  */
-import { createHash } from "node:crypto";
+import { visitorKey } from "@/lib/http/visitor";
 import { RESEARCH_CONFIG } from "@/lib/intelligence/config";
 import { takeRateLimit } from "@/lib/intelligence/cache";
 import { lookupCachedResearch, runExperienceResearch } from "@/lib/intelligence/experienceResearch";
@@ -21,15 +21,6 @@ export const maxDuration = 180;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
-
-function clientIp(req: Request): string {
-  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
-}
-
-/** Rate-limit key for a visitor: a hash of the IP, so the address itself is never stored (see /privacy). */
-function visitorKey(req: Request): string {
-  return `ip:${createHash("sha256").update(`rhinotrek-research:${clientIp(req)}`).digest("hex").slice(0, 32)}`;
-}
 
 function sameOrigin(req: Request): boolean {
   const origin = req.headers.get("origin");

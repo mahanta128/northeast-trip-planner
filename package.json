@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:research": "node --import ./scripts/test/register-ts.mjs --test src/lib/intelligence/__tests__/*.test.ts"
+    "test:research": "node --import ./scripts/test/register-ts.mjs --test src/lib/intelligence/__tests__/*.test.ts src/lib/flights/__tests__/*.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.96.0",

@@ -24,6 +24,6 @@ export function Notice({ title, children, icon }: { title: string; children: Rea
   );
 }
 
-export function SubHeading({ children }: { children: ReactNode }) {
-  return <h2 className="mb-2.5 mt-7 text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-muted">{children}</h2>;
+export function SubHeading({ children, id }: { children: ReactNode; id?: string }) {
+  return <h2 id={id} className="mb-2.5 mt-7 text-[13px] font-semibold uppercase tracking-[0.06em] text-ink-muted">{children}</h2>;
 }
