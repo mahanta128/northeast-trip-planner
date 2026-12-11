@@ -204,7 +204,7 @@ test("repeated requests reuse the cache; concurrent requests share one run", asy
   const c = await runExperienceResearch({ destination: "shillong", provider: () => provider, now: () => NOW });
   assert.ok(c.ok && c.cached);
   assert.equal(provider.calls.discover, 1, "served from cache");
-  assert.ok((await lookupCachedResearch("Shillong")).result);
+  assert.ok((await lookupCachedResearch("Shillong", undefined, NOW)).result);
 });
 
 /* ── Test 7: provider failure → graceful error, no fallback, not cached ── */
@@ -214,7 +214,7 @@ test("provider failure returns an error, no fabricated fallback, nothing cached"
   const out = await runExperienceResearch({ destination: "Dawki", provider: () => failing, now: () => NOW });
   assert.equal(out.ok, false);
   if (!out.ok) assert.equal(out.code, "provider_error");
-  assert.equal((await lookupCachedResearch("Dawki")).result, null);
+  assert.equal((await lookupCachedResearch("Dawki", undefined, NOW)).result, null);
   const ok = new MockProvider();
   const retry = await runExperienceResearch({ destination: "Dawki", provider: () => ok, now: () => NOW });
   assert.ok(retry.ok && !retry.cached, "a later request runs fresh");
@@ -238,7 +238,7 @@ test("discovery without citations is re-tried exactly once, then fails without a
   const out = await runExperienceResearch({ destination: "Nongjrong", provider: () => uncited, now: () => NOW });
   assert.equal(calls, 3, "guide tried twice + one recent search");
   assert.equal(out.ok, false);
-  assert.equal((await lookupCachedResearch("Nongjrong")).result, null);
+  assert.equal((await lookupCachedResearch("Nongjrong", undefined, NOW)).result, null);
 });
 
 test("merging discoveries keeps one id per URL and re-maps markers", () => {
@@ -373,7 +373,7 @@ test("storage routing: a fresh run is cached in Redis and archived permanently",
   assert.ok(out.ok);
   assert.equal(archive.rows.length, 1, "archived once");
   assert.equal(archive.rows[0]!.destination, "Cherrapunji");
-  assert.ok((await lookupCachedResearch("Sohra")).result, "and cached");
+  assert.ok((await lookupCachedResearch("Sohra", undefined, NOW)).result, "and cached");
 });
 
 test("storage routing: on a Redis miss, a still-valid archived run is served and copied back, without paying again", async () => {
@@ -387,7 +387,7 @@ test("storage routing: on a Redis miss, a still-valid archived run is served and
   if (out.ok) assert.equal(out.cached, true);
   assert.equal(provider.calls.discover, 0, "served from the archive");
   __setResearchArchive(null);
-  assert.ok((await lookupCachedResearch("Sohra")).result, "copied back into the cache");
+  assert.ok((await lookupCachedResearch("Sohra", undefined, NOW)).result, "copied back into the cache");
 });
 
 test("storage routing: expired archived runs are never served", async () => {
@@ -408,7 +408,7 @@ test("storage routing: an archive outage never blocks research", async () => {
   __setResearchArchive(archive);
   const out = await runExperienceResearch({ destination: "Shillong", provider: () => new MockProvider(), now: () => NOW });
   assert.ok(out.ok);
-  assert.ok((await lookupCachedResearch("Shillong")).result, "still cached in Redis");
+  assert.ok((await lookupCachedResearch("Shillong", undefined, NOW)).result, "still cached in Redis");
 });
 
 test("coverage: every catalogue destination and all eight states are researchable", async () => {

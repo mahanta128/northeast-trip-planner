@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, ExternalLink, Loader2, MapPin, Mountain, Search } from "lucide-react";
 import type { Experience, ExperienceCategory, PulseItem, ResearchResult, ResearchSource, ResearchStage, SourceType, VerificationStatus } from "@/lib/intelligence/types";
@@ -305,7 +306,9 @@ export default function ExperiencesSection() {
 
           <p className="mt-8 border-t border-line pt-4 text-[12px] leading-relaxed text-ink-muted">
             Summaries of public sources, researched by RHYE with AI on {fmtDate(result.researchedAt)}. Rhinotrek hasn&apos;t independently verified them.
-            Check opening times, permits and conditions before you travel.
+            Check opening times, permits and conditions before you travel. Some source links to travel sites may be affiliate
+            links.{" "}
+            <Link href="/privacy#affiliate-disclosure" className="underline underline-offset-2 hover:text-ink">Affiliate disclosure</Link>
           </p>
         </>
       )}

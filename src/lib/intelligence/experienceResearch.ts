@@ -32,11 +32,11 @@ export type RunOutcome =
       detail?: string;
     };
 
-export async function lookupCachedResearch(destination: unknown, state?: unknown): Promise<{ coverage: CoverageCheck; result: ResearchResult | null }> {
+export async function lookupCachedResearch(destination: unknown, state?: unknown, now = new Date()): Promise<{ coverage: CoverageCheck; result: ResearchResult | null }> {
   const coverage = checkCoverage(destination, state);
   if (coverage.status !== "covered") return { coverage, result: null };
   const destinationName = coverage.destination!;
-  return { coverage, result: await readResearch(cacheKey(destinationName, RESEARCH_CONFIG.version), destinationName, RESEARCH_CONFIG.version) };
+  return { coverage, result: await readResearch(cacheKey(destinationName, RESEARCH_CONFIG.version), destinationName, RESEARCH_CONFIG.version, now) };
 }
 
 /** A run lock outlives the longest possible run (route maxDuration is 180 s). */

@@ -9,6 +9,7 @@
  * one shared run per destination, per-IP and per-instance hourly caps on fresh
  * (paid) runs. Each POST writes one "[research]" log line (see runLog.ts). Cache, run lock and limits use Upstash Redis when configured — see src/lib/intelligence/cache.ts.
  */
+import { createHash } from "node:crypto";
 import { RESEARCH_CONFIG } from "@/lib/intelligence/config";
 import { takeRateLimit } from "@/lib/intelligence/cache";
 import { lookupCachedResearch, runExperienceResearch } from "@/lib/intelligence/experienceResearch";
@@ -23,6 +24,11 @@ const json = (body: unknown, status = 200) =>
 
 function clientIp(req: Request): string {
   return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
+}
+
+/** Rate-limit key for a visitor: a hash of the IP, so the address itself is never stored (see /privacy). */
+function visitorKey(req: Request): string {
+  return `ip:${createHash("sha256").update(`rhinotrek-research:${clientIp(req)}`).digest("hex").slice(0, 32)}`;
 }
 
 function sameOrigin(req: Request): boolean {
@@ -53,7 +59,7 @@ export async function POST(req: Request) {
     return json({ error: "Invalid request." }, 400);
   }
 
-  const ip = clientIp(req);
+  const visitor = visitorKey(req);
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -69,7 +75,7 @@ export async function POST(req: Request) {
         provider: () => new OpenAIResearchProvider(),
         onStage: (stage) => send({ type: "stage", stage }),
         allowFreshRun: async () =>
-          (await takeRateLimit(`ip:${ip}`, RESEARCH_CONFIG.rateLimit.perIpPerHour, "hour")) &&
+          (await takeRateLimit(visitor, RESEARCH_CONFIG.rateLimit.perIpPerHour, "hour")) &&
           (await takeRateLimit("global", RESEARCH_CONFIG.rateLimit.globalPerHour, "hour")) &&
           (await takeRateLimit("global", RESEARCH_CONFIG.rateLimit.globalPerDay, "day")),
       });

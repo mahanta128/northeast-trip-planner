@@ -162,6 +162,11 @@ function Workspace() {
             {section === "hotels" && <HotelsSection />}
             {section === "experiences" && <ExperiencesSection />}
             {section === "trips" && <TripsSection />}
+            <p className="mt-10 border-t border-line pt-4 text-[12px] text-ink-muted">
+              <Link href="/privacy" className="underline underline-offset-2 hover:text-ink">Privacy</Link>
+              {" · "}
+              <Link href="/privacy#affiliate-disclosure" className="underline underline-offset-2 hover:text-ink">Affiliate disclosure</Link>
+            </p>
           </div>
         </main>
 
