@@ -9,6 +9,7 @@ export const metadata: Metadata = {
 };
 
 const UPDATED = "11 December 2026";
+const CONTACT_EMAIL = "support@rhinotrek.in";
 
 function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
@@ -43,6 +44,7 @@ export default function PrivacyPage() {
             <li><a className="text-brand underline-offset-2 hover:underline" href="#services">Services Rhinotrek uses</a></li>
             <li><a className="text-brand underline-offset-2 hover:underline" href="#cookies">Cookies and storage</a></li>
             <li><a className="text-brand underline-offset-2 hover:underline" href="#choices">Your choices</a></li>
+            <li><a className="text-brand underline-offset-2 hover:underline" href="#contact">Contact</a></li>
           </ul>
         </nav>
 
@@ -132,6 +134,13 @@ export default function PrivacyPage() {
               Because Rhinotrek has no accounts and doesn&apos;t keep personal information linked to you, there is normally no
               personal record to access or delete. For data held by the services above, use the contact options in their
               policies.
+            </p>
+          </Section>
+
+          <Section id="contact" title="Contact">
+            <p>
+              For questions about privacy, this page or affiliate links, or to ask about information relating to you, email{" "}
+              <a href={`mailto:${CONTACT_EMAIL}`} className="text-brand underline underline-offset-2">{CONTACT_EMAIL}</a>.
             </p>
           </Section>
 
