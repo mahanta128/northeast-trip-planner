@@ -75,6 +75,11 @@ export default function PrivacyPage() {
               isn&apos;t sent. Results are saved for a few hours so repeat searches load faster.
             </p>
             <p>
+              <strong>Train timetables.</strong> To show trains, Rhinotrek&apos;s server sends the departure city you typed, the
+              railway stations for your destination and a journey date (your trip&apos;s start date if you set one) to RailCore.
+              Your IP address isn&apos;t sent. Results are saved for up to a week so repeat searches load faster.
+            </p>
+            <p>
               <strong>Messages to RHYE.</strong> What you type to RHYE, with the trip you&apos;re looking at, is sent to OpenAI to
               generate a reply. Rhinotrek doesn&apos;t save conversations. Please don&apos;t share personal details such as contact,
               identity or payment information with RHYE.
@@ -116,6 +121,10 @@ export default function PrivacyPage() {
                 every page and receives the address of each page you visit, which can include the journey details in it. When you
                 click an affiliate link, Travelpayouts and the travel company use cookies or similar technology to record the
                 referral. <Ext href="https://www.travelpayouts.com/legal/privacy-policy/">Travelpayouts privacy policy</Ext>
+              </li>
+              <li>
+                <strong>RailCore</strong> provides the train timetables and fares. It receives only the journey details described
+                above, never anything that identifies you. <Ext href="https://railcore.tech/privacy">RailCore privacy policy</Ext>
               </li>
             </ul>
             <p>Some of these services may process data outside India.</p>

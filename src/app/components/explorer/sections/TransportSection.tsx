@@ -6,16 +6,18 @@ import { straightLineKm } from "@/lib/explorer/journey";
 import { useExplorer } from "../ExplorerContext";
 import { Notice, SectionHeader, SubHeading } from "./SectionShell";
 import FlightFares from "./FlightFares";
+import TrainTimes from "./TrainTimes";
 
 /*
  * Transport overview: the journey, a computed straight-line distance, the
  * curated permit guide, recent flight fares (Travelpayouts / Aviasales data,
- * see FlightFares) and plain explanations of the ways people travel. No train
- * or bus schedules, times or fares are shown.
+ * see FlightFares), direct trains (RailCore timetables, see TrainTimes) and
+ * plain explanations of the ways people travel. No bus schedules are shown,
+ * and no train seat availability.
  */
 const MODES: { name: string; icon: LucideIcon; text: string }[] = [
   { name: "Flights", icon: Plane, text: "Fly to an airport in the Northeast, then continue by road. Recent fares are shown above." },
-  { name: "Trains", icon: TrainFront, text: "Long-distance trains run to parts of the Northeast. Check Indian Railways for routes and timings." },
+  { name: "Trains", icon: TrainFront, text: "Long-distance trains run to railheads across the Northeast. Direct trains are shown above." },
   { name: "Bus and shared transport", icon: Bus, text: "Buses and shared vehicles link many towns. Departures vary locally, so confirm on the ground." },
   { name: "Private taxi", icon: CarTaxiFront, text: "A car with a driver gives you flexibility on hill roads and between sights." },
   { name: "Self-drive", icon: Car, text: "Possible on some routes. Plan for mountain driving, daylight hours and any permit rules." },
@@ -59,13 +61,15 @@ export default function TransportSection() {
       </dl>
 
       <div className="mt-4">
-        <Notice title="Train and bus schedules aren't shown yet" icon={<Info size={17} aria-hidden="true" />}>
-          Rhinotrek doesn&apos;t show train or bus schedules, fares or seat availability. Check with Indian Railways or
-          local operators before you book.
+        <Notice title="Bus schedules and train seats aren't shown" icon={<Info size={17} aria-hidden="true" />}>
+          Rhinotrek doesn&apos;t show bus schedules or train seat availability. Check IRCTC or local operators before
+          you book.
         </Notice>
       </div>
 
       <FlightFares origin={origin} destination={destination.name} state={destination.state} startDate={trip.request.startDate} />
+
+      <TrainTimes origin={origin} destination={destination.name} state={destination.state} startDate={trip.request.startDate} />
 
       {legs.length > 0 && (
         <>
