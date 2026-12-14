@@ -69,7 +69,13 @@ export default function TransportSection() {
 
       <FlightFares origin={origin} destination={destination.name} state={destination.state} startDate={trip.request.startDate} />
 
-      <TrainTimes origin={origin} destination={destination.name} state={destination.state} startDate={trip.request.startDate} />
+      <TrainTimes
+        origin={origin}
+        destination={destination.name}
+        state={destination.state}
+        startDate={trip.request.startDate}
+        permit={permit?.required ? permit.name : undefined}
+      />
 
       {legs.length > 0 && (
         <>

@@ -1,7 +1,8 @@
 import Link from "next/link";
+import type { Photo } from "../home/photos";
 
 /** Site footer: affiliate disclosure, privacy link and map data credits. */
-export default function SiteFooter() {
+export default function SiteFooter({ photos = [] }: { photos?: Photo[] }) {
   return (
     <footer className="border-t border-line">
       <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-5 py-6 text-[12.5px] text-ink-muted sm:px-8 lg:px-12">
@@ -28,6 +29,24 @@ export default function SiteFooter() {
             ) · Rivers: Natural Earth
           </span>
         </div>
+        {photos.length > 0 && (
+          <p>
+            Photos via Wikimedia Commons:{" "}
+            {photos.map((p, i) => (
+              <span key={p.src}>
+                {i > 0 && " · "}
+                <a href={p.sourceUrl} className="underline underline-offset-2 hover:text-ink" rel="noopener noreferrer" target="_blank">
+                  {p.place.split(" · ")[0]}
+                </a>{" "}
+                by {p.author} (
+                <a href={p.licenseUrl} className="underline underline-offset-2 hover:text-ink" rel="noopener noreferrer" target="_blank">
+                  {p.license}
+                </a>
+                )
+              </span>
+            ))}
+          </p>
+        )}
       </div>
     </footer>
   );

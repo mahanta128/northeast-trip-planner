@@ -12,13 +12,15 @@ interface Props {
   to: string;
   onFromChange: (v: string) => void;
   onToChange: (v: string) => void;
+  /** Set when the form sits on a dark photo, so the error stays readable. */
+  onDark?: boolean;
 }
 
 /**
  * Origin → destination search. "Plan journey" opens the Travel Explorer
  * (/explore) for that journey, on the Transport section.
  */
-export default function JourneySearch({ from, to, onFromChange, onToChange }: Props) {
+export default function JourneySearch({ from, to, onFromChange, onToChange, onDark = false }: Props) {
   const router = useRouter();
   const [error, setError] = useState("");
 
@@ -82,7 +84,7 @@ export default function JourneySearch({ from, to, onFromChange, onToChange }: Pr
         </button>
       </div>
 
-      <p role="alert" aria-live="polite" className="min-h-[1.25rem] mt-2 px-4 text-[13.5px] text-[#A13B2B]">
+      <p role="alert" aria-live="polite" className={`min-h-[1.25rem] mt-2 px-4 text-[13.5px] ${onDark ? "font-medium text-[#FFD9CF]" : "text-[#A13B2B]"}`}>
         {error}
       </p>
     </form>
