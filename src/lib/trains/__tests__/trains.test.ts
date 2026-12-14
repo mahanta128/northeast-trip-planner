@@ -1,7 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { __resetKv, __resetResearchStore } from "../../intelligence/cache";
-import { getTrains, journeyDate, parseTrain, titleCase, trainErrorDetail } from "../railcore";
+import { addDays, getTrains, journeyDate, nearbyDates, parseTrain, titleCase, trainErrorDetail } from "../railcore";
 import { stationsForState } from "../stations";
 
 const NOW = new Date("2026-12-11T10:00:00Z");
@@ -119,4 +119,55 @@ test("station names are title-cased, keeping abbreviations", () => {
   assert.equal(titleCase("NEW JALPAIGURI JN."), "New Jalpaiguri Jn");
   assert.equal(titleCase("HAZRAT NIZAMUDDIN JN"), "Hazrat Nizamuddin Jn");
   assert.equal(titleCase("AVADH ASSAM EXP"), "Avadh Assam Exp");
+});
+
+const BLR = { results: [{ station_code: "SBC", station_name: "KSR BENGALURU", city: "Bengaluru", is_major: true }] };
+const routeDate = (url: string) => new URL(url).searchParams.get("date");
+
+test("nearby dates go outwards from the date, later first, never before today", () => {
+  assert.deepEqual(nearbyDates("2027-01-11", "2026-12-11"), ["2027-01-12", "2027-01-10", "2027-01-13", "2027-01-09", "2027-01-14", "2027-01-08"]);
+  assert.deepEqual(nearbyDates("2026-12-12", "2026-12-11"), ["2026-12-13", "2026-12-11", "2026-12-14", "2026-12-15"]);
+  assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+});
+
+test("when the trip date has no trains, the closest date with trains is shown", async () => {
+  const dates: string[] = [];
+  // Like Bengaluru → Guwahati: nothing on Monday 11 Jan, trains from Tuesday.
+  const fetchImpl = async (url: string) => {
+    if (url.includes("/stations/search")) return ok(BLR);
+    dates.push(routeDate(url)!);
+    return routeDate(url) === "2027-01-12" ? ok({ trains: [train({ from_station_code: "SMVB" })] }) : err(404, "NO_TRAINS_FOUND");
+  };
+  const r = await getTrains({ origin: "Bengaluru", state: "Meghalaya", startDate: "2027-01-11", now: NOW, fetchImpl, apiKey: KEY });
+  assert.equal(r.status, "ok");
+  if (r.status !== "ok") return;
+  assert.equal(r.date, "2027-01-11", "the date asked for is kept");
+  assert.equal(r.stations[0]!.date, "2027-01-12");
+  assert.equal(r.searchedDays, 3);
+  assert.deepEqual(dates, ["2027-01-11", "2027-01-12"], "stops at the first date with trains");
+});
+
+test("nearby dates aren't searched when another railhead has trains on the date", async () => {
+  const calls: string[] = [];
+  const fetchImpl = async (url: string) => {
+    if (url.includes("/stations/search")) return ok(BLR);
+    calls.push(url);
+    return new URL(url).searchParams.get("to") === "GHY" ? ok({ trains: [train()] }) : err(404, "NO_TRAINS_FOUND");
+  };
+  const r = await getTrains({ origin: "Bengaluru", state: "Assam", startDate: "2027-01-15", now: NOW, fetchImpl, apiKey: KEY });
+  assert.equal(r.status, "ok");
+  if (r.status !== "ok") return;
+  assert.equal(calls.length, 2, "one request per railhead, no nearby search");
+  assert.deepEqual(r.noTrains.map((s) => s.code), ["DBRG"]);
+  assert.equal(r.searchedDays, 0);
+});
+
+test("the nearby search stops when the daily budget runs out", async () => {
+  process.env.RAIL_CORE_DAILY_BUDGET = "3";
+  let errorDetail = "";
+  const fetchImpl = async (url: string) => (url.includes("/stations/search") ? ok(BLR) : err(404, "NO_TRAINS_FOUND"));
+  const r = await getTrains({ origin: "Bengaluru", state: "Tripura", startDate: "2027-01-11", now: NOW, fetchImpl, apiKey: KEY, onError: (d) => { errorDetail = d; } });
+  assert.equal(r.status, "ok");
+  if (r.status === "ok") assert.deepEqual(r.noTrains.map((s) => s.code), ["AGTL"]);
+  assert.equal(errorDetail, "daily_budget");
 });

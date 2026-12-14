@@ -97,7 +97,7 @@ export default function TrainTimes({ origin, destination, state, startDate }: {
       {data.status === "ok" && (
         <>
           <p className="-mt-1 mb-3 text-[13px] leading-relaxed text-ink-muted">
-            Direct trains from {data.origin.name} ({data.origin.code}) to railheads in or serving {state}, running on{" "}
+            Direct trains from {data.origin.name} ({data.origin.code}) to railheads in or serving {state}, for{" "}
             {day(data.date)}{data.isTripDate ? ", your trip's start date" : " (a sample date; add trip dates to check yours)"}.
             Fares are for the General quota. Seats aren&apos;t shown: check availability on IRCTC before you plan around a train.
           </p>
@@ -105,15 +105,22 @@ export default function TrainTimes({ origin, destination, state, startDate }: {
           {data.stations.length === 0 ? (
             <Notice title="No direct trains found" icon={<TrainFront size={17} aria-hidden="true" />}>
               {data.noTrains.length > 0
-                ? <>We found no direct train from {data.origin.name} to {data.noTrains.map((s) => s.name).join(" or ")} on that date. You may need to change trains on the way.</>
+                ? <>We found no direct train from {data.origin.name} to {data.noTrains.map((s) => s.name).join(" or ")} on that date
+                    {data.searchedDays > 0 ? ` or within ${data.searchedDays} days of it` : ""}. You may need to change trains on the way.</>
                 : <>{data.origin.name} is already the main railhead for {state}, so the rest of the journey is by road.</>}
             </Notice>
           ) : (
-            data.stations.map(({ station, trains }) => (
+            data.stations.map(({ station, trains, date }) => (
               <div key={station.code} className="mt-3 first:mt-0">
                 <p className="mb-1.5 text-[12.5px] font-medium uppercase tracking-wide text-ink-muted">
                   To {station.name} ({station.code}){station.state !== state ? `, ${station.state}` : ""}
                 </p>
+                {date !== data.date && (
+                  <p className="mb-2 rounded-xl bg-sage/60 px-3 py-2 text-[13px] text-ink">
+                    No direct train on {day(data.date)}. Closest date with direct trains:{" "}
+                    <strong className="font-semibold">{day(date)}</strong>{date < data.date ? " (earlier)" : ""}.
+                  </p>
+                )}
                 <ul className="space-y-2">
                   {trains.map((t) => <TrainCard key={`${t.number}-${t.from.code}`} t={t} />)}
                 </ul>

@@ -27,6 +27,8 @@ const MAX_TRAINS_PER_STATION = 6;
 /** How far ahead a trip date is used; later dates fall back to a sample date. */
 const MAX_DAYS_AHEAD = 120;
 const SAMPLE_DAYS_AHEAD = 14;
+/** When no railhead has a train on the date asked for, dates up to this many days either side are tried, nearest first. */
+const NEARBY_DAYS = 3;
 
 const DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const;
 type Day = (typeof DAYS)[number];
@@ -56,19 +58,23 @@ export interface TrainOption {
 export interface StationTrains {
   station: Station;
   trains: TrainOption[];
+  /** Date these trains run (YYYY-MM-DD): the requested date, or the closest date that has direct trains. */
+  date: string;
 }
 
 export type TrainsResult =
   | {
       status: "ok";
       origin: { code: string; name: string };
-      /** Journey date the timetable was checked for (YYYY-MM-DD). */
+      /** Journey date asked for (YYYY-MM-DD). A station's trains can be for a nearby date: see StationTrains.date. */
       date: string;
       /** True when date is the trip's start date; false when a sample date was used. */
       isTripDate: boolean;
       stations: StationTrains[];
-      /** Railheads with no direct train from this origin on that date. */
+      /** Railheads with no direct train from this origin on that date (or, when nearby dates were searched, near it). */
       noTrains: Station[];
+      /** Days either side of date that were searched when it had no trains; 0 when they weren't. */
+      searchedDays: number;
     }
   | { status: "no_origin_station"; message: string }
   | { status: "unavailable"; message: string };
@@ -234,6 +240,39 @@ async function trainsTo(key: string, originCode: string, station: Station, date:
   return trains;
 }
 
+/** YYYY-MM-DD plus n days. */
+export function addDays(ymd: string, n: number): string {
+  return new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Dates to try after `date`, nearest first and later before earlier: +1, -1, +2, -2, …; never before `earliest`. */
+export function nearbyDates(date: string, earliest: string, days = NEARBY_DAYS): string[] {
+  const out: string[] = [];
+  for (let n = 1; n <= days; n++) {
+    out.push(addDays(date, n));
+    const before = addDays(date, -n);
+    if (before >= earliest) out.push(before);
+  }
+  return out;
+}
+
+/**
+ * The closest date to `date` with direct trains to a station, trying nearbyDates in order.
+ * Stops at the first failure (such as the daily budget running out) and reports it.
+ */
+async function closestTrains(key: string, originCode: string, station: Station, date: string, earliest: string, fetchImpl: FetchLike, onError?: (d: string) => void): Promise<{ date: string; trains: TrainOption[] } | null> {
+  for (const d of nearbyDates(date, earliest)) {
+    try {
+      const trains = await trainsTo(key, originCode, station, d, fetchImpl);
+      if (trains.length) return { date: d, trains };
+    } catch (e) {
+      onError?.(trainErrorDetail(e));
+      return null;
+    }
+  }
+  return null;
+}
+
 /** Error class and HTTP status only, for logs; never a URL, header or key. */
 export function trainErrorDetail(e: unknown): string {
   if (e instanceof RailCoreError) return `${e.httpStatus} ${e.code}`;
@@ -274,11 +313,25 @@ export async function getTrains(opts: {
   if (settled.length > 0 && failed.length === settled.length) return { status: "unavailable", message: UNAVAILABLE };
 
   const withTrains: StationTrains[] = [];
-  const noTrains: Station[] = [];
+  let noTrains: Station[] = [];
   settled.forEach((s, i) => {
     if (s.status !== "fulfilled") return;
-    if (s.value.length) withTrains.push({ station: stations[i]!, trains: s.value });
+    if (s.value.length) withTrains.push({ station: stations[i]!, trains: s.value, date });
     else noTrains.push(stations[i]!);
   });
-  return { status: "ok", origin, date, isTripDate, stations: withTrains, noTrains };
+
+  // Many long-distance trains run only on some weekdays. When no railhead has a train on the date
+  // asked for, look for the closest date that has one; each date tried is a separate (cached) request.
+  let searchedDays = 0;
+  if (withTrains.length === 0 && noTrains.length > 0) {
+    searchedDays = NEARBY_DAYS;
+    const nearby = await Promise.all(noTrains.map((s) => closestTrains(key, origin!.code, s, date, istDate(now), fetchImpl, opts.onError)));
+    const still: Station[] = [];
+    nearby.forEach((n, i) => {
+      if (n) withTrains.push({ station: noTrains[i]!, trains: n.trains, date: n.date });
+      else still.push(noTrains[i]!);
+    });
+    noTrains = still;
+  }
+  return { status: "ok", origin, date, isTripDate, stations: withTrains, noTrains, searchedDays };
 }
