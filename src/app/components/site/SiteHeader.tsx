@@ -5,8 +5,8 @@ import Link from "next/link";
  * Destinations, Routes, My trips and Sign in are intentionally absent
  * until those features ship (no dead or misleading navigation).
  *
- * variant="overlay" sits on top of a full-bleed photo (the home hero):
- * absolutely positioned, white text.
+ * variant="overlay" floats over the home hero (absolutely positioned) so the
+ * hero's sky runs up behind it.
  */
 export default function SiteHeader({ variant = "default" }: { variant?: "default" | "overlay" }) {
   const overlay = variant === "overlay";
@@ -16,7 +16,7 @@ export default function SiteHeader({ variant = "default" }: { variant?: "default
         <Link
           href="/"
           className={`text-[1.6rem] sm:text-[1.85rem] font-bold tracking-[-0.03em] leading-none rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 ${
-            overlay ? "text-white focus-visible:outline-white" : "text-brand focus-visible:outline-brand"
+            "text-brand focus-visible:outline-brand"
           }`}
           aria-label="Rhinotrek home"
         >
@@ -27,7 +27,7 @@ export default function SiteHeader({ variant = "default" }: { variant?: "default
           <Link
             href="/#about"
             className={`rounded-full px-3 py-2 text-[15px] transition-colors focus-visible:outline-2 ${
-              overlay ? "text-white/90 hover:text-white focus-visible:outline-white" : "text-ink hover:text-brand focus-visible:outline-brand"
+              "text-ink hover:text-brand focus-visible:outline-brand"
             }`}
           >
             About
