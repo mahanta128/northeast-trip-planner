@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Compass, Mountain, Plane, Route, Trees, Waves, type LucideIcon } from "lucide-react";
 import JourneySearch from "./JourneySearch";
-import WindowView from "./WindowView";
+import HeroScene from "./HeroScene";
 import HeroDesktop from "./HeroDesktop";
 import { NE_DESTINATIONS } from "@/lib/places/northeast";
 
@@ -25,9 +25,9 @@ const STATS: { value: string; label: string; detail: string; icon: LucideIcon }[
 const MUTED_ON_SKY = "text-[#5F6862]";
 
 /**
- * Home hero: serif headline and journey search on the left, an aircraft
- * window over the Dzükou Valley (with RHYE) on the right.
- * Phones and tablets: headline, then the window, then the search.
+ * Home hero. From xl up: the fixed desktop canvas (HeroDesktop).
+ * Below xl: headline, then the misty-hills scene with the window, rock and
+ * RHYE (HeroScene), then the search; side by side from lg.
  * The site header sits on top of it (SiteHeader variant="overlay").
  */
 export default function HomeHero({ mascot }: { mascot?: string | null }) {
@@ -52,7 +52,7 @@ export default function HomeHero({ mascot }: { mascot?: string | null }) {
       <div aria-hidden="true" className="absolute -z-10 -left-40 top-[-10%] h-[620px] w-[900px] rounded-full bg-white/90 blur-[60px]" />
       <div aria-hidden="true" className="absolute -z-10 left-[30%] bottom-[-8%] h-[260px] w-[900px] rounded-full bg-white/80 blur-[50px]" />
 
-      <div className="relative mx-auto grid max-w-[1360px] grid-cols-1 gap-y-10 px-5 pb-16 pt-24 sm:px-8 sm:pt-28 lg:grid-cols-[minmax(0,680px)_1fr] lg:grid-rows-[auto_auto] lg:gap-x-6 lg:gap-y-0 lg:px-12 lg:pb-14 lg:pt-32 xl:pt-[150px]">
+      <div className="relative mx-auto grid max-w-[1360px] grid-cols-1 gap-y-10 px-5 pb-16 pt-24 sm:px-8 sm:pt-28 lg:grid-cols-[minmax(0,1fr)_clamp(300px,calc(100vw-740px),420px)] lg:grid-rows-[auto_auto] lg:gap-x-6 lg:gap-y-0 lg:px-12 lg:pb-14 lg:pt-32 xl:pt-[150px]">
         <div className="relative z-10 min-w-0 lg:col-start-1 lg:row-start-1 lg:self-end">
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink sm:text-[12px] sm:tracking-[0.22em]">Eight states · by air, rail and road</p>
           <h1 className="mt-5 [font-family:var(--font-serif-display),Georgia,serif] text-[2.9rem] font-[630] leading-[1.02] tracking-[-0.03em] text-[#121614] [font-variation-settings:'opsz'_40] sm:text-[4rem]">
@@ -63,8 +63,8 @@ export default function HomeHero({ mascot }: { mascot?: string | null }) {
           </p>
         </div>
 
-        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center xl:-mt-9 xl:self-start">
-          <WindowView mascot={mascot} />
+        <div className="-mx-5 -mt-4 sm:mx-auto sm:w-full sm:max-w-[560px] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:max-w-none lg:self-center">
+          <HeroScene mascot={mascot} />
         </div>
 
         <div className="relative z-10 min-w-0 lg:col-start-1 lg:row-start-2 lg:self-start">
