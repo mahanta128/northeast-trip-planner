@@ -89,7 +89,7 @@ export default function PlaceCombobox({ label, value, onChange, suggestions, pla
           closeTimer.current = setTimeout(() => setOpen(false), 120);
         }}
         onKeyDown={onKeyDown}
-        className={`w-full bg-transparent ${compact ? "text-[15px]" : "text-[17px] sm:text-[18px]"} text-ink placeholder:text-ink-muted outline-none`}
+        className={`w-full bg-transparent ${compact ? "text-[15px]" : "min-h-11 text-[17px] sm:text-[18px]"} text-ink placeholder:text-ink-muted outline-none`}
       />
       </div>
       <ul

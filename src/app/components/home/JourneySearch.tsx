@@ -43,7 +43,7 @@ export default function JourneySearch({ from, to, onFromChange, onToChange, onDa
   return (
     <form onSubmit={submit} noValidate aria-label="Plan a journey" className="w-full">
       <div className="flex flex-col sm:flex-row sm:items-center lg-glass rounded-[28px] sm:rounded-full p-2 sm:p-2.5">
-        <div className="min-w-0 sm:flex-1 rounded-2xl sm:rounded-full px-4 sm:pl-6 py-2.5 focus-within:ring-2 focus-within:ring-brand">
+        <div className="min-w-0 sm:flex-1 rounded-2xl sm:rounded-full px-4 sm:pl-6 py-1.5 focus-within:ring-2 focus-within:ring-brand">
           <PlaceCombobox
             label="From"
             name="from"
@@ -61,14 +61,14 @@ export default function JourneySearch({ from, to, onFromChange, onToChange, onDa
             type="button"
             onClick={swap}
             aria-label="Swap origin and destination"
-            className="absolute right-0 top-1/2 -translate-y-1/2 sm:static sm:translate-y-0 flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full border border-line bg-white/70 text-ink hover:bg-white transition-colors focus-visible:outline-2 focus-visible:outline-brand"
+            className="absolute right-0 top-1/2 -translate-y-1/2 sm:static sm:translate-y-0 flex h-11 w-11 items-center justify-center rounded-full border border-line bg-white/70 text-ink hover:bg-white transition-colors focus-visible:outline-2 focus-visible:outline-brand"
           >
             <ArrowLeftRight size={18} strokeWidth={1.8} className="rotate-90 sm:rotate-0" aria-hidden="true" />
           </button>
         </div>
         {hero && <div aria-hidden="true" className="ml-4 hidden h-12 w-px bg-line sm:block" />}
 
-        <div className="min-w-0 sm:flex-1 rounded-2xl sm:rounded-full px-4 sm:pl-6 py-2.5 mb-2 sm:mb-0 focus-within:ring-2 focus-within:ring-brand">
+        <div className="min-w-0 sm:flex-1 rounded-2xl sm:rounded-full px-4 sm:pl-6 py-1.5 mb-2 sm:mb-0 focus-within:ring-2 focus-within:ring-brand">
           <PlaceCombobox
             label="To"
             name="to"
