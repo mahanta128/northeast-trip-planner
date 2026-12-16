@@ -1,28 +1,30 @@
 import Image from "next/image";
-import { RIDGE_PHOTO, ROAD_PHOTO, ZIRO_PHOTO, type Photo } from "./photos";
+import { ARUNACHAL_PHOTO, ASSAM_PHOTO, MEGHALAYA_PHOTO, type Photo } from "./photos";
+
+const SERIF = "[font-family:var(--font-serif-display),Georgia,serif]";
 
 /**
- * "How Rhinotrek works": one section in place of the earlier "How it works"
- * and "About Rhinotrek" pair, which made the same three points twice.
+ * "How Rhinotrek works": three photo cards, one per state, each making one
+ * true claim about how plans are built.
  */
 const POINTS: { num: string; label: string; body: string; photo: Photo }[] = [
   {
     num: "01",
-    label: "Realistic routes",
-    body: "No impossible itineraries. Every route follows real Northeast travel patterns: road conditions, monsoon cuts, shared transport and actual journey times.",
-    photo: ROAD_PHOTO,
+    label: "Go beyond the usual",
+    body: "Routes shaped by how the Northeast really moves: road conditions, monsoon cuts, shared taxis and true journey times.",
+    photo: MEGHALAYA_PHOTO,
   },
   {
     num: "02",
-    label: "Permits and local knowledge",
-    body: "Inner-line and restricted-area permits, seasonal caveats and road closures are part of every plan, not an afterthought.",
-    photo: RIDGE_PHOTO,
+    label: "Know before you go",
+    body: "Inner-line and protected-area permits, seasonal caveats and road closures are built into every plan, not left as an afterthought.",
+    photo: ARUNACHAL_PHOTO,
   },
   {
     num: "03",
-    label: "Honest budgets",
-    body: "Trips matched to what you actually want to spend, with per-person estimates across transport, stays and food.",
-    photo: ZIRO_PHOTO,
+    label: "Travel at your own pace",
+    body: "Plans matched to what you want to spend, with per-person estimates for transport, stays and food.",
+    photo: ASSAM_PHOTO,
   },
 ];
 
@@ -32,7 +34,7 @@ export default function HowItWorks() {
       <div className="mx-auto max-w-[1280px] px-5 sm:px-8 lg:px-12 py-20 sm:py-24">
         <div className="max-w-3xl">
           <p className="font-mono text-[12px] uppercase tracking-[0.14em] text-brand">How Rhinotrek works</p>
-          <h2 id="how-heading" className="mt-3 text-[2rem] sm:text-[2.6rem] font-bold leading-[1.1] tracking-[-0.025em] text-ink">
+          <h2 id="how-heading" className={`${SERIF} mt-3 text-[2.1rem] sm:text-[2.75rem] font-[630] leading-[1.08] tracking-[-0.03em] text-ink`}>
             No impossible itineraries.
           </h2>
           <p className="mt-5 text-[1.05rem] leading-[1.75] text-ink-muted">
@@ -40,25 +42,29 @@ export default function HowItWorks() {
           </p>
         </div>
 
-        <ol className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3 md:gap-5">
+        <ol className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3 md:gap-6">
           {POINTS.map(({ num, label, body, photo }) => (
-            <li key={label} className="group overflow-hidden rounded-3xl border border-line bg-surface">
-              <div className="relative aspect-[4/3] overflow-hidden">
+            <li
+              key={label}
+              className="group overflow-hidden rounded-[22px] border border-[#E3E5E1] bg-white shadow-[0_1px_2px_rgba(20,30,24,0.04),0_8px_24px_-12px_rgba(20,30,24,0.10)]"
+            >
+              <div className="relative aspect-[3/2] overflow-hidden">
                 <Image
                   src={photo.src}
                   alt={photo.alt}
                   fill
-                  sizes="(min-width: 768px) 33vw, 100vw"
-                  className="object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.03]"
+                  quality={90}
+                  sizes="(min-width: 1280px) 400px, (min-width: 768px) 33vw, 100vw"
+                  className="object-cover motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-[cubic-bezier(0.23,1,0.32,1)] motion-safe:group-hover:scale-[1.03]"
                 />
-                <span className="absolute bottom-3 left-3 rounded-full bg-black/45 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.1em] text-white backdrop-blur-md">
+                <span className="absolute bottom-3.5 left-3.5 rounded-full bg-black/45 px-3 py-1.5 font-mono text-[11px] uppercase leading-none tracking-[0.14em] text-white backdrop-blur-md">
                   {photo.place}
                 </span>
               </div>
-              <div className="p-6 sm:p-7">
+              <div className="px-6 pb-8 pt-7 sm:px-7">
                 <span className="font-mono text-[12px] font-medium text-brand">{num}</span>
-                <h3 className="mt-2 text-[1.1rem] font-bold text-ink">{label}</h3>
-                <p className="mt-2 text-[15px] leading-relaxed text-ink-muted">{body}</p>
+                <h3 className={`${SERIF} mt-3 text-[1.55rem] font-[600] leading-[1.15] tracking-[-0.02em] text-ink`}>{label}</h3>
+                <p className="mt-3 text-[15.5px] leading-[1.6] text-ink-muted">{body}</p>
               </div>
             </li>
           ))}

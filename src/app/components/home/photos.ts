@@ -25,34 +25,34 @@ export const HERO_PHOTO: Photo = {
   sourceUrl: "https://images.unsplash.com/photo-1542709111240-e9df0dd813b4",
 };
 
-export const ROAD_PHOTO: Photo = {
-  src: "/photos/sela-pass-road.jpg",
-  alt: "A mountain road cut beneath an overhanging cliff on the way to Sela Pass",
-  place: "Road to Sela Pass · Arunachal Pradesh",
-  author: "Kingshuk Mondal",
-  license: "CC BY 4.0",
-  licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
-  sourceUrl: "https://commons.wikimedia.org/wiki/File:Road_approaching_Sela_Pass_in_Tawang_Dist_Arunachal_Pradesh_2.jpg",
-};
-
-export const RIDGE_PHOTO: Photo = {
-  src: "/photos/sela-pass-ridge.jpg",
-  alt: "Forested ridges and distant blue mountains seen from Sela Pass",
-  place: "Sela Pass · Tawang district",
-  author: "Kingshuk Mondal",
-  license: "CC BY 4.0",
-  licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
-  sourceUrl: "https://commons.wikimedia.org/wiki/File:Landscape_as_seen_Sela_Pass,_Tawang_Dist,_Arunachal_Pradesh_1.jpg",
-};
-
-export const ZIRO_PHOTO: Photo = {
-  src: "/photos/ziro-valley.jpg",
-  alt: "A person walking along a path between bright green rice fields in Ziro Valley",
-  place: "Ziro Valley · Arunachal Pradesh",
-  author: "Arunachal2007",
+export const MEGHALAYA_PHOTO: Photo = {
+  src: "/photos/meghalaya-cherrapunji-mist.jpg",
+  alt: "Mist settling over green hills and a winding road on the way to Cherrapunji",
+  place: "Meghalaya",
+  author: "Arkadeep Bhattacharya",
   license: "CC BY-SA 4.0",
   licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
-  sourceUrl: "https://commons.wikimedia.org/wiki/File:Ziro_and_its_green_valley.jpg",
+  sourceUrl: "https://commons.wikimedia.org/wiki/File:Shrouded_in_mist.jpg",
 };
 
-export const HOME_PHOTOS: Photo[] = [HERO_PHOTO, ROAD_PHOTO, RIDGE_PHOTO, ZIRO_PHOTO];
+export const ARUNACHAL_PHOTO: Photo = {
+  src: "/photos/arunachal-mayodia-road.jpg",
+  alt: "A hairpin bend on the forested mountain road to Mayodia Pass",
+  place: "Arunachal Pradesh",
+  author: "Jyoti Chiring",
+  license: "CC BY 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+  sourceUrl: "https://commons.wikimedia.org/wiki/File:Mountain_road_leading_to_Mayodia_Pass,_Arunachal_Pradesh.jpg",
+};
+
+export const ASSAM_PHOTO: Photo = {
+  src: "/photos/assam-homemade-thali.jpg",
+  alt: "A home-cooked Assamese thali of rice, curries and chutney beside a red-and-white gamosa",
+  place: "Assam",
+  author: "Anindita Hazarika",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  sourceUrl: "https://commons.wikimedia.org/wiki/File:Assamese_Homemade_thali.jpg",
+};
+
+export const HOME_PHOTOS: Photo[] = [HERO_PHOTO, MEGHALAYA_PHOTO, ARUNACHAL_PHOTO, ASSAM_PHOTO];
