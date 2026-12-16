@@ -49,9 +49,9 @@ export default function HowItWorks() {
                   alt={photo.alt}
                   fill
                   sizes="(min-width: 768px) 33vw, 100vw"
-                  className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  className="object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.03]"
                 />
-                <span className="absolute bottom-3 left-3 rounded-full bg-black/45 px-2.5 py-1 font-mono text-[10.5px] uppercase tracking-[0.12em] text-white backdrop-blur-md">
+                <span className="absolute bottom-3 left-3 rounded-full bg-black/45 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.1em] text-white backdrop-blur-md">
                   {photo.place}
                 </span>
               </div>

@@ -27,8 +27,12 @@ export default function HomeHero({ mascot }: { mascot?: string | null }) {
       <div aria-hidden="true" className="absolute -z-10 -left-20 top-[78%] h-[220px] w-[700px] rounded-full bg-white/90 blur-[34px]" />
       <div aria-hidden="true" className="absolute -z-10 left-[82%] top-[10%] h-[140px] w-[360px] rounded-full bg-white/80 blur-[26px]" />
 
-      <div className="mx-auto grid max-w-[1280px] grid-cols-1 items-center gap-12 px-5 pb-16 pt-24 sm:px-8 sm:pt-28 lg:grid-cols-[minmax(0,540px)_1fr] lg:gap-8 lg:px-12 lg:pb-20">
-        <div className="min-w-0">
+      {/*
+        Phones and tablets: headline, then the window (so RHYE is on the first
+        screen), then the search. From lg up: text on the left, window on the right.
+      */}
+      <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-y-8 px-5 pb-16 pt-24 sm:px-8 sm:pt-28 lg:grid-cols-[minmax(0,540px)_1fr] lg:grid-rows-[auto_auto] lg:gap-x-8 lg:gap-y-0 lg:px-12 lg:pb-20">
+        <div className="min-w-0 lg:col-start-1 lg:row-start-1 lg:self-end">
           <p className="font-mono text-[12px] uppercase tracking-[0.14em] text-brand">Eight states · by air, rail and road</p>
           <h1
             id="hero-heading"
@@ -39,8 +43,14 @@ export default function HomeHero({ mascot }: { mascot?: string | null }) {
           <p className="mt-4 text-[1.1rem] text-ink-muted sm:text-[1.25rem]">
             Your window seat to the hills, valleys and rivers of the Northeast.
           </p>
+        </div>
 
-          <div className="mt-8 sm:mt-10">
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">
+          <WindowView mascot={mascot} />
+        </div>
+
+        <div className="min-w-0 lg:col-start-1 lg:row-start-2 lg:self-start">
+          <div className="lg:mt-10">
             <JourneySearch from={from} to={to} onFromChange={setFrom} onToChange={setTo} />
           </div>
 
@@ -75,8 +85,6 @@ export default function HomeHero({ mascot }: { mascot?: string | null }) {
             <span className="rounded-full bg-sage px-2.5 py-0.5 text-[12px] font-medium text-brand">Route Explorer coming soon</span>
           </p>
         </div>
-
-        <WindowView mascot={mascot} />
       </div>
     </section>
   );

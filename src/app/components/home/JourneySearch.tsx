@@ -41,14 +41,14 @@ export default function JourneySearch({ from, to, onFromChange, onToChange, onDa
   return (
     <form onSubmit={submit} noValidate aria-label="Plan a journey" className="w-full">
       <div className="flex flex-col sm:flex-row sm:items-center rounded-[28px] sm:rounded-full border border-line bg-surface p-2 shadow-[0_2px_14px_rgba(32,33,36,0.06)]">
-        <div className="min-w-0 sm:flex-1 px-4 sm:pl-6 py-2.5">
+        <div className="min-w-0 sm:flex-1 rounded-2xl sm:rounded-full px-4 sm:pl-6 py-2.5 focus-within:ring-2 focus-within:ring-brand">
           <PlaceCombobox
             label="From"
             name="from"
             value={from}
             onChange={(v) => { onFromChange(v); setError(""); }}
             suggestions={ORIGIN_SUGGESTIONS}
-            placeholder="Bengaluru"
+            placeholder="City or town"
           />
         </div>
 
@@ -64,14 +64,14 @@ export default function JourneySearch({ from, to, onFromChange, onToChange, onDa
           </button>
         </div>
 
-        <div className="min-w-0 sm:flex-1 px-4 sm:pl-6 py-2.5 mb-2 sm:mb-0">
+        <div className="min-w-0 sm:flex-1 rounded-2xl sm:rounded-full px-4 sm:pl-6 py-2.5 mb-2 sm:mb-0 focus-within:ring-2 focus-within:ring-brand">
           <PlaceCombobox
             label="To"
             name="to"
             value={to}
             onChange={(v) => { onToChange(v); setError(""); }}
             suggestions={DESTINATION_SUGGESTIONS}
-            placeholder="Tawang"
+            placeholder="Where to?"
           />
         </div>
 
