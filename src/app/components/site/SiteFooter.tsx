@@ -31,7 +31,7 @@ export default function SiteFooter({ photos = [] }: { photos?: Photo[] }) {
         </div>
         {photos.length > 0 && (
           <p>
-            Photos via Wikimedia Commons:{" "}
+            Photos via Wikimedia Commons and Unsplash:{" "}
             {photos.map((p, i) => (
               <span key={p.src}>
                 {i > 0 && " · "}

@@ -1,6 +1,7 @@
 /**
- * Photographs used on the home page. All from Wikimedia Commons, used under
- * their Creative Commons licences, resized only. Every photo here must be
+ * Photographs used on the home page: Wikimedia Commons photos under their
+ * Creative Commons licences, and an Unsplash photo under the Unsplash
+ * License, all resized only. Every photo here must be
  * credited in the footer (see PhotoCredits).
  */
 export interface Photo {
@@ -8,19 +9,20 @@ export interface Photo {
   alt: string;
   place: string;
   author: string;
-  license: "CC BY 4.0" | "CC BY-SA 4.0";
+  license: "CC BY 4.0" | "CC BY-SA 4.0" | "Unsplash License";
   licenseUrl: string;
   sourceUrl: string;
 }
 
 export const HERO_PHOTO: Photo = {
-  src: "/photos/dzukou-valley.jpg",
-  alt: "Green rolling hills of the Dzükou Valley under a cloudy sky",
+  src: "/photos/dzukou-valley-4k.jpg",
+  alt: "Rolling green hills of the Dzükou Valley under a blue sky with clouds",
   place: "Dzükou Valley · Nagaland–Manipur",
-  author: "Samudra Bikash Hazarika (edit by Unpeti)",
-  license: "CC BY-SA 4.0",
-  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
-  sourceUrl: "https://commons.wikimedia.org/wiki/File:Breathtaking_beauty_of_Dzukou_Valley_in_Manipur-Nagaland_border_(edit).jpg",
+  // TODO: add the photographer's name from the Unsplash photo page.
+  author: "an Unsplash photographer",
+  license: "Unsplash License",
+  licenseUrl: "https://unsplash.com/license",
+  sourceUrl: "https://images.unsplash.com/photo-1542709111240-e9df0dd813b4",
 };
 
 export const ROAD_PHOTO: Photo = {

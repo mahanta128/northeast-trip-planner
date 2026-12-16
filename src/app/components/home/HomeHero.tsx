@@ -1,19 +1,33 @@
 "use client";
 
 import { useState } from "react";
+import { Compass, Mountain, Plane, Route, Trees, Waves, type LucideIcon } from "lucide-react";
 import JourneySearch from "./JourneySearch";
 import WindowView from "./WindowView";
+import HeroDesktop from "./HeroDesktop";
+import { NE_DESTINATIONS } from "@/lib/places/northeast";
 
 /** Example routes shown as shortcuts. Editorial picks — not ranked by any usage data. */
-const POPULAR_JOURNEYS: { from: string; to: string }[] = [
-  { from: "Guwahati", to: "Shillong" },
-  { from: "Guwahati", to: "Tawang" },
-  { from: "Shillong", to: "Dawki" },
+const POPULAR_JOURNEYS: { from: string; to: string; icon: LucideIcon }[] = [
+  { from: "Guwahati", to: "Shillong", icon: Mountain },
+  { from: "Guwahati", to: "Tawang", icon: Trees },
+  { from: "Shillong", to: "Dawki", icon: Waves },
 ];
 
+/** Figures from our own data — no invented traffic or user numbers. */
+const STATS: { value: string; label: string; detail: string; icon: LucideIcon }[] = [
+  { value: "8", label: "States", detail: "A connected Northeast", icon: Plane },
+  { value: `${Math.floor(NE_DESTINATIONS.length / 10) * 10}+`, label: "Places", detail: "From hidden gems to iconic trails", icon: Mountain },
+  { value: "3", label: "Ways to travel", detail: "By air, rail and road", icon: Route },
+];
+
+/** Secondary text on the pale sky: #5F6862 is 5.11:1 on #EDF2F6 (ink-muted is 4.48:1). */
+const MUTED_ON_SKY = "text-[#5F6862]";
+
 /**
- * Home hero: headline and journey search on the left, an aircraft window
- * looking out over the Northeast (with RHYE on the sill) on the right.
+ * Home hero: serif headline and journey search on the left, an aircraft
+ * window over the Dzükou Valley (with RHYE) on the right.
+ * Phones and tablets: headline, then the window, then the search.
  * The site header sits on top of it (SiteHeader variant="overlay").
  */
 export default function HomeHero({ mascot }: { mascot?: string | null }) {
@@ -21,70 +35,86 @@ export default function HomeHero({ mascot }: { mascot?: string | null }) {
   const [to, setTo] = useState("");
 
   return (
-    <section aria-labelledby="hero-heading" className="relative isolate overflow-x-clip bg-[#EDF2F6]">
-      {/* Soft clouds */}
-      <div aria-hidden="true" className="absolute -z-10 left-[55%] top-[70%] h-[220px] w-[620px] rounded-full bg-white/85 blur-[30px]" />
-      <div aria-hidden="true" className="absolute -z-10 -left-20 top-[78%] h-[220px] w-[700px] rounded-full bg-white/90 blur-[34px]" />
-      <div aria-hidden="true" className="absolute -z-10 left-[82%] top-[10%] h-[140px] w-[360px] rounded-full bg-white/80 blur-[26px]" />
+    <section className="relative isolate overflow-clip bg-[#EEF2F4] [container-type:inline-size]">
+      <HeroDesktop
+        mascot={mascot}
+        from={from}
+        to={to}
+        onFromChange={setFrom}
+        onToChange={setTo}
+        journeys={POPULAR_JOURNEYS}
+        stats={STATS}
+      />
 
-      {/*
-        Phones and tablets: headline, then the window (so RHYE is on the first
-        screen), then the search. From lg up: text on the left, window on the right.
-      */}
-      <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-y-8 px-5 pb-16 pt-24 sm:px-8 sm:pt-28 lg:grid-cols-[minmax(0,540px)_1fr] lg:grid-rows-[auto_auto] lg:gap-x-8 lg:gap-y-0 lg:px-12 lg:pb-20">
-        <div className="min-w-0 lg:col-start-1 lg:row-start-1 lg:self-end">
-          <p className="font-mono text-[12px] uppercase tracking-[0.14em] text-brand">Eight states · by air, rail and road</p>
-          <h1
-            id="hero-heading"
-            className="mt-4 text-[2.5rem] font-bold leading-[1.04] tracking-[-0.035em] text-ink sm:text-[3.4rem] xl:text-[3.75rem]"
-          >
+      {/* Phones, tablets and small laptops */}
+      <div className="xl:hidden">
+      {/* Soft haze */}
+      <div aria-hidden="true" className="absolute -z-10 -left-40 top-[-10%] h-[620px] w-[900px] rounded-full bg-white/90 blur-[60px]" />
+      <div aria-hidden="true" className="absolute -z-10 left-[30%] bottom-[-8%] h-[260px] w-[900px] rounded-full bg-white/80 blur-[50px]" />
+
+      <div className="relative mx-auto grid max-w-[1360px] grid-cols-1 gap-y-10 px-5 pb-16 pt-24 sm:px-8 sm:pt-28 lg:grid-cols-[minmax(0,680px)_1fr] lg:grid-rows-[auto_auto] lg:gap-x-6 lg:gap-y-0 lg:px-12 lg:pb-14 lg:pt-32 xl:pt-[150px]">
+        <div className="relative z-10 min-w-0 lg:col-start-1 lg:row-start-1 lg:self-end">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink sm:text-[12px] sm:tracking-[0.22em]">Eight states · by air, rail and road</p>
+          <h1 className="mt-5 [font-family:var(--font-serif-display),Georgia,serif] text-[2.9rem] font-[630] leading-[1.02] tracking-[-0.03em] text-[#121614] [font-variation-settings:'opsz'_40] sm:text-[4rem]">
             Discover how to explore Northeast India.
           </h1>
-          <p className="mt-4 text-[1.1rem] text-ink-muted sm:text-[1.25rem]">
+          <p className={`mt-6 max-w-[34rem] text-[1.15rem] leading-relaxed sm:text-[1.35rem] ${MUTED_ON_SKY}`}>
             Your window seat to the hills, valleys and rivers of the Northeast.
           </p>
         </div>
 
-        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center xl:-mt-9 xl:self-start">
           <WindowView mascot={mascot} />
         </div>
 
-        <div className="min-w-0 lg:col-start-1 lg:row-start-2 lg:self-start">
-          <div className="lg:mt-10">
+        <div className="relative z-10 min-w-0 lg:col-start-1 lg:row-start-2 lg:self-start">
+          <div id="journey-search" className="scroll-mt-28 lg:mt-10">
             <JourneySearch from={from} to={to} onFromChange={setFrom} onToChange={setTo} />
           </div>
 
           <div className="mt-1">
-            <h2 className="text-[14px] text-ink">Popular journeys</h2>
+            <h2 className={`text-[15px] ${MUTED_ON_SKY}`}>Popular journeys</h2>
             <ul className="mt-3 flex flex-wrap gap-2.5" aria-label="Popular journeys">
-              {POPULAR_JOURNEYS.map((j) => (
-                <li key={`${j.from}-${j.to}`}>
+              {POPULAR_JOURNEYS.map(({ from: f, to: t, icon: Icon }) => (
+                <li key={`${f}-${t}`}>
                   <button
                     type="button"
                     onClick={() => {
-                      setFrom(j.from);
-                      setTo(j.to);
+                      setFrom(f);
+                      setTo(t);
                     }}
-                    aria-label={`Use ${j.from} to ${j.to}`}
-                    className="rounded-full border border-[#DCE3DA] bg-white px-4 py-2.5 text-[14.5px] text-ink transition hover:-translate-y-px hover:border-[#C3CEC0] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                    aria-label={`Use ${f} to ${t}`}
+                    className="lg-glass lg-glass-interactive inline-flex items-center gap-2 rounded-full px-3.5 py-2.5 text-[14.5px] text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                   >
-                    {j.from} <span aria-hidden="true">→</span> {j.to}
+                    <Icon size={18} strokeWidth={1.8} className="text-brand" aria-hidden="true" />
+                    {f}&nbsp;<span aria-hidden="true">→</span>&nbsp;{t}
                   </button>
                 </li>
               ))}
             </ul>
           </div>
 
-          <p className="mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[15px] text-ink">
-            <span className="inline-flex items-start gap-2.5">
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" className="mt-[2px] shrink-0 text-brand">
-                <path d="M4 12.5l5 5L20 6.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Routes, travel costs, permits and local insights.
+          <p className="mt-7 flex items-center gap-3 text-[15px] text-ink">
+            <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1F4A33] text-white">
+              <Compass size={14} strokeWidth={2} />
             </span>
-            <span className="rounded-full bg-sage px-2.5 py-0.5 text-[12px] font-medium text-brand">Route Explorer coming soon</span>
+            Routes, travel costs, permits and local insights.
           </p>
+
+          <dl className="mt-9 grid grid-cols-3 gap-4 border-t border-[#D9DDD9] pt-6">
+            {STATS.map(({ value, label, detail, icon: Icon }) => (
+              <div key={label} className="flex flex-col">
+                <dt className="order-3 mt-0.5 font-mono text-[10.5px] uppercase tracking-[0.18em] text-[#1F4A33]">{label}</dt>
+                <dd className="order-1"><Icon size={26} strokeWidth={1.3} className="text-[#1F4A33]" aria-hidden="true" /></dd>
+                <dd className="order-2 mt-1 [font-family:var(--font-serif-display),Georgia,serif] text-[28px] font-semibold leading-tight text-ink">{value}</dd>
+                <dd className={`order-4 mt-1.5 text-[12.5px] leading-snug ${MUTED_ON_SKY}`}>{detail}</dd>
+              </div>
+            ))}
+          </dl>
+
         </div>
+      </div>
+
       </div>
     </section>
   );
