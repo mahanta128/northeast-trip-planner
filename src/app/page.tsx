@@ -8,6 +8,7 @@ import HowItWorks from "./components/home/HowItWorks";
 import NortheastPulse from "./components/pulse/NortheastPulse";
 import { LIVE_PULSE_COMMENTS, LIVE_PULSE_FETCHED_AT } from "./components/pulse/liveFeed";
 import { HOME_PHOTOS } from "./components/home/photos";
+import { isRhyeEnabled } from "@/lib/flags/rhye";
 
 /** RHYE's transparent render, if present (see public/rhye). */
 function findMascot(): string | null {
@@ -23,7 +24,7 @@ export default function Home() {
       <SiteHeader variant="overlay" />
       <main>
         <HomeHero mascot={findMascot()} />
-        <AskRhyeBar />
+        {isRhyeEnabled() && <AskRhyeBar />}
         {LIVE_PULSE_COMMENTS.length >= 3 && (
           <NortheastPulse
             comments={LIVE_PULSE_COMMENTS}

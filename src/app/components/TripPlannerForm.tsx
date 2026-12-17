@@ -903,7 +903,7 @@ function ConsciousTravelBlock() {
 
 /* ─── Results ─────────────────────────────────────────────── */
 
-export function TripResults({ plan, context, onReset, onAskRhye }: { plan: TripPlan; context: TripContext | null; onReset: () => void; onAskRhye: () => void }) {
+export function TripResults({ plan, context, onReset, onAskRhye }: { plan: TripPlan; context: TripContext | null; onReset: () => void; onAskRhye?: () => void }) {
   const mood = MOOD_THEMES[context?.destination ?? "Meghalaya"] ?? MOOD_THEMES["Meghalaya"]!;
 
   const scoreNum     = parseInt(plan.tripFit.score);
@@ -1590,7 +1590,8 @@ export function TripResults({ plan, context, onReset, onAskRhye }: { plan: TripP
           })}
         </div>
 
-        {/* ── RHYE CTA ── */}
+        {/* ── RHYE CTA (only when RHYE is enabled: onAskRhye is passed) ── */}
+        {onAskRhye && (
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -1639,6 +1640,7 @@ export function TripResults({ plan, context, onReset, onAskRhye }: { plan: TripP
             </button>
           </div>
         </motion.div>
+        )}
 
       </div>
 

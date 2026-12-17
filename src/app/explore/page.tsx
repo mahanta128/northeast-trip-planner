@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import ExplorerShell from "../components/explorer/ExplorerShell";
+import { isRhyeEnabled } from "@/lib/flags/rhye";
 
 export const metadata: Metadata = {
   title: "Travel Explorer — Rhinotrek",
@@ -26,7 +27,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   return (
     <Suspense fallback={<div className="min-h-screen bg-workspace" />}>
-      <ExplorerShell />
+      <ExplorerShell rhyeEnabled={isRhyeEnabled()} />
     </Suspense>
   );
 }

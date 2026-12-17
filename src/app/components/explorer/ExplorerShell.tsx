@@ -32,7 +32,7 @@ const ExplorerMap = dynamic(() => import("./ExplorerMap"), {
  * Travel Explorer. The journey (from/to), section and trip preferences live
  * in the URL; everything for one journey lives in a provider keyed on it.
  */
-export default function ExplorerShell() {
+export default function ExplorerShell({ rhyeEnabled = false }: { rhyeEnabled?: boolean }) {
   const params = useSearchParams();
   const check = validateJourney(params.get("from") ?? "", params.get("to") ?? "");
 
@@ -61,12 +61,13 @@ export default function ExplorerShell() {
         ...parseTripPreferences((k) => params.get(k)),
       }}
     >
-      <Workspace />
+      <Workspace rhyeEnabled={rhyeEnabled} />
     </ExplorerProvider>
   );
 }
 
-function Workspace() {
+/** rhyeEnabled comes from the RHYE_ENABLED server flag; off hides the RHYE button and chat. */
+function Workspace({ rhyeEnabled }: { rhyeEnabled: boolean }) {
   const ex = useExplorer();
   const { origin, destination, section, trip, dossierOpen, mobileView, setMobileView } = ex;
   const [rhyeOpen, setRhyeOpen] = useState(false);
@@ -79,7 +80,7 @@ function Workspace() {
     ? buildRhyeTripContext(trip.plan, trip.context)
     : { origin, destination: destination.name, state: destination.state, exploring: section };
 
-  const rhye = (
+  const rhye = rhyeEnabled ? (
     <>
       <AnimatePresence>
         {!rhyeOpen && (
@@ -103,7 +104,7 @@ function Workspace() {
       </AnimatePresence>
       <RhyeChat open={rhyeOpen} onClose={() => setRhyeOpen(false)} tripContext={rhyeContext} />
     </>
-  );
+  ) : null;
 
   if (dossierOpen) {
     const place = destination.name === destination.state ? destination.name : `${destination.name}, ${destination.state}`;
@@ -131,7 +132,7 @@ function Workspace() {
               plan={trip.plan}
               context={trip.context}
               onReset={() => { ex.closeDossier(); trip.reset(); }}
-              onAskRhye={() => setRhyeOpen(true)}
+              onAskRhye={rhyeEnabled ? () => setRhyeOpen(true) : undefined}
             />
           </>
         )}
