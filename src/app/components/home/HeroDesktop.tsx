@@ -120,7 +120,7 @@ export default function HeroDesktop({ mascot, from, to, onFromChange, onToChange
           Your window seat to the hills, valleys and rivers of the Northeast.
         </p>
 
-        <div className="absolute" style={{ left: 80, top: 537, width: 628 }}>
+        <div className="absolute z-20" style={{ left: 80, top: 537, width: 628 }}>
           <JourneySearch hero from={from} to={to} onFromChange={onFromChange} onToChange={onToChange} />
         </div>
 

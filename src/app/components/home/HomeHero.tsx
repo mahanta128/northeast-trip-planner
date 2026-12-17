@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Compass, Mountain, Plane, Route, Trees, Waves, type LucideIcon } from "lucide-react";
+import { Compass, Mountain, Plane, Route, Waves, type LucideIcon } from "lucide-react";
 import JourneySearch from "./JourneySearch";
 import HeroScene from "./HeroScene";
 import HeroDesktop from "./HeroDesktop";
@@ -9,9 +9,9 @@ import { NE_DESTINATIONS } from "@/lib/places/northeast";
 
 /** Example routes shown as shortcuts. Editorial picks — not ranked by any usage data. */
 const POPULAR_JOURNEYS: { from: string; to: string; icon: LucideIcon }[] = [
-  { from: "Guwahati", to: "Shillong", icon: Mountain },
-  { from: "Guwahati", to: "Tawang", icon: Trees },
-  { from: "Shillong", to: "Dawki", icon: Waves },
+  { from: "Delhi", to: "Guwahati", icon: Plane },
+  { from: "Bengaluru", to: "Shillong", icon: Waves },
+  { from: "Mumbai", to: "Tawang", icon: Mountain },
 ];
 
 /** Figures from our own data — no invented traffic or user numbers. */
@@ -68,7 +68,7 @@ export default function HomeHero({ mascot }: { mascot?: string | null }) {
         </div>
 
         <div className="relative z-10 min-w-0 lg:col-start-1 lg:row-start-2 lg:self-start">
-          <div id="journey-search" className="scroll-mt-28 lg:mt-10">
+          <div id="journey-search" className="relative z-20 scroll-mt-28 lg:mt-10">
             <JourneySearch from={from} to={to} onFromChange={setFrom} onToChange={setTo} />
           </div>
 
