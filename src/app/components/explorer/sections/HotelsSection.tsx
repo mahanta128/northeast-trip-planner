@@ -1,12 +1,12 @@
 "use client";
 
-import { BedDouble } from "lucide-react";
 import { useExplorer } from "../ExplorerContext";
-import { Notice, SectionHeader, SubHeading } from "./SectionShell";
+import { SectionHeader, SubHeading } from "./SectionShell";
+import LiveHotels from "./LiveHotels";
 
 /*
- * Accommodation discovery isn't built yet. No hotel names, prices, ratings or
- * availability are shown — only what this section will cover.
+ * Hotels from Google Hotels (via SerpApi, see LiveHotels): names, ratings and
+ * the lowest prices listed when the search ran. Not live availability.
  */
 const CATEGORIES = [
   { name: "Budget stays", text: "Guesthouses and simple rooms." },
@@ -18,16 +18,14 @@ const CATEGORIES = [
 ];
 
 export default function HotelsSection() {
-  const { destination, trip } = useExplorer();
+  const { origin, destination, trip } = useExplorer();
   const base = trip.status === "ready" ? trip.plan?.stay.base : undefined;
 
   return (
     <div>
       <SectionHeader eyebrow="Hotels" title={`Stays in ${destination.name}`} />
 
-      <Notice title="Accommodation discovery is being developed" icon={<BedDouble size={17} aria-hidden="true" />}>
-        Rhinotrek doesn&apos;t list hotels yet, so you won&apos;t see names, prices, ratings or availability here.
-      </Notice>
+      <LiveHotels origin={origin} destination={destination.name} startDate={trip.request.startDate} adults={trip.request.travelers} />
 
       {base && (
         <>
@@ -39,7 +37,7 @@ export default function HotelsSection() {
         </>
       )}
 
-      <SubHeading>What you&apos;ll be able to explore</SubHeading>
+      <SubHeading>Kinds of stay in the hills</SubHeading>
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         {CATEGORIES.map((c) => (
           <li key={c.name} className="rounded-2xl border border-line bg-surface px-4 py-3">

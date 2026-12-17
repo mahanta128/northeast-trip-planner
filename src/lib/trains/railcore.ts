@@ -12,7 +12,7 @@
  * keeps a Free account's 500 requests a month in reach).
  */
 import { kvGet, kvSet, takeRateLimit } from "../intelligence/cache";
-import { placeMatches } from "../flights/travelpayouts";
+import { placeMatches } from "../places/match";
 import type { NEState } from "../places/northeast";
 import { stationsForState, type Station } from "./stations";
 

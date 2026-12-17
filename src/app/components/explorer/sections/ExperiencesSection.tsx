@@ -6,6 +6,7 @@ import { AlertTriangle, Check, ExternalLink, Loader2, MapPin, Mountain, Search }
 import type { Experience, ExperienceCategory, PulseItem, ResearchResult, ResearchSource, ResearchStage, SourceType, VerificationStatus } from "@/lib/intelligence/types";
 import { useExplorer } from "../ExplorerContext";
 import { Notice, SectionHeader, SubHeading } from "./SectionShell";
+import TopSights from "./TopSights";
 
 const CATEGORY_LABEL: Record<ExperienceCategory, string> = {
   nature: "Nature", culture: "Culture", adventure: "Adventure", food: "Food", offbeat: "Offbeat", events: "Events",
@@ -162,7 +163,7 @@ function TravelPulse({ result, sources }: { result: ResearchResult; sources: Map
 }
 
 export default function ExperiencesSection() {
-  const { destination, research, selectedMarkerId, setSelectedMarkerId } = useExplorer();
+  const { origin, destination, research, selectedMarkerId, setSelectedMarkerId } = useExplorer();
   const { coverage, status, stages, result, fromCache, error, ensureChecked, run } = research;
   const [filter, setFilter] = useState<ExperienceCategory | "all">("all");
 
@@ -184,6 +185,7 @@ export default function ExperiencesSection() {
     return (
       <div>
         <SectionHeader eyebrow="Experiences" title={`Things to do in ${destination.name}`} />
+        <TopSights origin={origin} destination={destination.name} />
         <Notice title="Research isn't available for this destination" icon={<Mountain size={17} aria-hidden="true" />}>
           {coverage.message}
         </Notice>
@@ -200,6 +202,8 @@ export default function ExperiencesSection() {
           </p>
         )}
       </SectionHeader>
+
+      <TopSights origin={origin} destination={destination.name} />
 
       {(status === "idle" || status === "checking") && (
         <p role="status" className="flex items-center gap-2 text-[14px] text-ink-muted">

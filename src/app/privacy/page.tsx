@@ -56,7 +56,7 @@ export default function PrivacyPage() {
               links. If you click one and then book, Rhinotrek may earn a commission. <strong>You don&apos;t pay anything extra.</strong>
             </p>
             <p>
-              This can include the flight fare links to Aviasales and the links to sources shown with RHYE&apos;s experience research. Converted links are marked as
+              This can include links to sources shown with RHYE&apos;s experience research. Converted links are marked as
               sponsored in the page code. Commissions don&apos;t affect what Rhinotrek shows you: research results, itineraries and
               travel advice aren&apos;t chosen, ranked or changed based on affiliate partners.
             </p>
@@ -70,9 +70,12 @@ export default function PrivacyPage() {
               OpenAI. Rhinotrek doesn&apos;t save itineraries.
             </p>
             <p>
-              <strong>Flight fares.</strong> To show fares, Rhinotrek&apos;s server sends the departure city you typed, the
-              airports for your destination and, if you set one, the month of your trip to Travelpayouts. Your IP address
-              isn&apos;t sent. Results are saved for a few hours so repeat searches load faster.
+              <strong>Flights, hotels and places.</strong> Only when you search flights or hotels, Rhinotrek&apos;s server sends
+              SerpApi the search you chose: for flights, the airports for your departure city and destination, your dates, number
+              of travellers and cabin; for hotels, your destination, check-in date, nights and guests. Opening Experiences sends
+              SerpApi your destination to list places from Google Maps. SerpApi gets these results from Google. Your IP address
+              isn&apos;t sent. Results are saved for a few hours (flights), a day (hotels) or a week (places) so repeat searches
+              load faster.
             </p>
             <p>
               <strong>Train timetables.</strong> To show trains, Rhinotrek&apos;s server sends the departure city you typed, the
@@ -108,7 +111,7 @@ export default function PrivacyPage() {
                 receives your IP address. <Ext href="https://carto.com/privacy">CARTO privacy notice</Ext>
               </li>
               <li>
-                <strong>Upstash</strong> (Redis database, Mumbai region) stores saved research for about a day and the counters
+                <strong>Upstash</strong> (Redis database, Mumbai region) stores saved research and search results for up to a week and the counters
                 that limit how often research can run. For those limits it stores a scrambled (hashed) form of your IP address,
                 never the address itself, and deletes it automatically within about two hours.
               </li>
@@ -117,7 +120,12 @@ export default function PrivacyPage() {
                 information only, nothing about you.
               </li>
               <li>
-                <strong>Travelpayouts</strong> provides flight fare data (from Aviasales) and runs the affiliate script described above. It loads from <code>emrldco.com</code> on
+                <strong>SerpApi</strong> provides flight, hotel and place results from Google Flights, Google Hotels and Google
+                Maps. It receives only the search details described above, never anything that identifies you.{" "}
+                <Ext href="https://serpapi.com/legal">SerpApi legal and privacy</Ext>
+              </li>
+              <li>
+                <strong>Travelpayouts</strong> runs the affiliate script described above. It loads from <code>emrldco.com</code> on
                 every page and receives the address of each page you visit, which can include the journey details in it. When you
                 click an affiliate link, Travelpayouts and the travel company use cookies or similar technology to record the
                 referral. <Ext href="https://www.travelpayouts.com/legal/privacy-policy/">Travelpayouts privacy policy</Ext>

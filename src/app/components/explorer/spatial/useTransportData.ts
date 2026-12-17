@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { FlightFaresResult } from "@/lib/flights/travelpayouts";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { TrainsResult } from "@/lib/trains/railcore";
+import type { FlightsResult, ReturnFlightsResult } from "@/lib/serpapi/flights";
+import type { HotelsResult } from "@/lib/serpapi/hotels";
+import type { SightsResult } from "@/lib/serpapi/places";
 
 /*
- * Flight and train data for the Transport section: the same requests, to the
- * same routes, with the same handling as the earlier FlightFares and
- * TrainTimes components: /api/flights (Travelpayouts / Aviasales) and
- * /api/trains (RailCore).
+ * Explorer data hooks.
+ * - Trains (Transport): /api/trains (RailCore), loaded with the section.
+ * - Flights (Transport) and Hotels: /api/flights and /api/hotels (SerpApi),
+ *   only when the user presses Search; return flights only when asked.
+ * - Places (Experiences): /api/sights (SerpApi Google Maps), when the section opens.
  */
 
 export type Loadable<T> = { status: "loading" } | { status: "error"; message: string } | T;
@@ -42,14 +45,44 @@ function useJourneyFetch<T extends { status: string }>(
   return loaded?.query === query ? loaded.data : { status: "loading" };
 }
 
-export function useFlightFares(origin: string, destination: string, startDate?: string) {
-  return useJourneyFetch<FlightFaresResult>(
-    "/api/flights", ["ok", "no_origin_airport", "unavailable"], "Flight fares aren't available right now.", origin, destination, startDate,
-  );
-}
-
 export function useTrainTimes(origin: string, destination: string, startDate?: string) {
   return useJourneyFetch<TrainsResult>(
     "/api/trains", ["ok", "no_origin_station", "unavailable"], "Train timetables aren't available right now.", origin, destination, startDate,
   );
 }
+
+export function useSights(origin: string, destination: string) {
+  return useJourneyFetch<SightsResult>("/api/sights", ["ok", "unavailable", "limit"], "Places aren't available right now.", origin, destination);
+}
+
+type Searchable<T> = { status: "idle" } | Loadable<T>;
+
+/**
+ * A search that runs only when `run` is called (never on mount). A new run
+ * aborts the previous one; the result is kept until the next run.
+ */
+export function useOnDemand<T>(fallbackError: string) {
+  const [state, setState] = useState<Searchable<T>>({ status: "idle" });
+  const ctrl = useRef<AbortController | null>(null);
+
+  useEffect(() => () => ctrl.current?.abort(), []);
+
+  const run = useCallback((url: string) => {
+    ctrl.current?.abort();
+    const c = new AbortController();
+    ctrl.current = c;
+    setState({ status: "loading" });
+    fetch(url, { signal: c.signal })
+      .then(async (r) => setState((await r.json()) as T))
+      .catch((e: unknown) => {
+        if ((e as { name?: string }).name !== "AbortError") setState({ status: "error", message: fallbackError });
+      });
+  }, [fallbackError]);
+
+  const reset = useCallback(() => { ctrl.current?.abort(); setState({ status: "idle" }); }, []);
+  return { state, run, reset };
+}
+
+export const useFlightSearch = () => useOnDemand<FlightsResult>("Flights aren't available right now.");
+export const useReturnFlights = () => useOnDemand<ReturnFlightsResult>("Return flights aren't available right now.");
+export const useHotelSearch = () => useOnDemand<HotelsResult>("Hotels aren't available right now.");

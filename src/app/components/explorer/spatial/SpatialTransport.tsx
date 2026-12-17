@@ -1,26 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import {
   ArrowRight, Bus, Car, CarTaxiFront, ChevronDown, ExternalLink, FileCheck2, Info, Loader2, Plane, Ruler, Shuffle, TrainFront,
   type LucideIcon,
 } from "lucide-react";
-import type { FareOption } from "@/lib/flights/travelpayouts";
 import type { TrainOption } from "@/lib/trains/railcore";
 import { PERMIT_INFO } from "@/app/lib/tripData";
 import { straightLineKm } from "@/lib/explorer/journey";
 import { useExplorer } from "../ExplorerContext";
 import { Notice } from "../sections/SectionShell";
-import { useFlightFares, useTrainTimes } from "./useTransportData";
+import { useTrainTimes } from "./useTransportData";
+import FlightSearch from "./FlightSearch";
 import styles from "./spatial.module.css";
 
 /*
  * The Transport section in the Spatial Explorer design. Every
- * fact, caveat and disclosure in TransportSection, FlightFares and TrainTimes
- * is kept, with the same wording where it matters; only the presentation
- * changes. Nothing here is estimated or invented: values come from the
- * explorer state, the permit guide, /api/flights and /api/trains.
+ * fact, caveat and disclosure in TrainTimes is kept. Flights come from
+ * FlightSearch (Google Flights via SerpApi, on request). Nothing here is
+ * estimated or invented: values come from the explorer state, the permit
+ * guide, /api/flights and /api/trains.
  */
 
 const SERIF = "[font-family:var(--font-serif-display),Georgia,serif]";
@@ -32,7 +31,7 @@ const CLASS_NAMES: Record<string, string> = {
 const DAY_NAMES: Record<string, string> = { MON: "Mon", TUE: "Tue", WED: "Wed", THU: "Thu", FRI: "Fri", SAT: "Sat", SUN: "Sun" };
 
 const MODES: { name: string; icon: LucideIcon; text: string }[] = [
-  { name: "Flights", icon: Plane, text: "Fly to an airport in the Northeast, then continue by road. Recent fares are shown above." },
+  { name: "Flights", icon: Plane, text: "Fly to an airport in the Northeast, then continue by road. Search flights above." },
   { name: "Trains", icon: TrainFront, text: "Long-distance trains run to railheads across the Northeast. Direct trains are shown above." },
   { name: "Bus and shared transport", icon: Bus, text: "Buses and shared vehicles link many towns. Departures vary locally, so confirm on the ground." },
   { name: "Private taxi", icon: CarTaxiFront, text: "A car with a driver gives you flexibility on hill roads and between sights." },
@@ -43,15 +42,11 @@ const MODES: { name: string; icon: LucideIcon; text: string }[] = [
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const dayFull = (ymd: string) =>
   new Date(`${ymd}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-const dayShort = (ymd: string, withYear = true) =>
-  new Date(`${ymd}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
 const shortDay = (ymd: string) =>
   new Date(`${ymd}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
-const monthLabel = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 const duration = (min: number) => `${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ""}`;
 const runsShort = (d: string[]) => (d.length === 7 ? "Daily" : d.length ? d.map((x) => DAY_NAMES[x] ?? x).join(" ") : null);
 const permitShort = (name: string) => name.match(/\(([^)]+)\)/)?.[1] ?? name;
-const stopsLabel = (n: number) => (n === 0 ? "Non-stop" : `${n} stop${n > 1 ? "s" : ""}`);
 
 function Heading({ id, icon: Icon, children }: { id?: string; icon?: LucideIcon; children: React.ReactNode }) {
   return (
@@ -147,7 +142,7 @@ export default function SpatialTransport() {
         </div>
       </dl>
 
-      <Flights origin={origin} destination={destination.name} state={destination.state} startDate={trip.request.startDate} />
+      <FlightSearch origin={origin} destination={destination.name} state={destination.state} startDate={trip.request.startDate} travelers={trip.request.travelers} />
 
       <Trains
         origin={origin}
@@ -222,118 +217,6 @@ function ModeTile({ mode: { name, icon: Icon, text }, index }: { mode: (typeof M
         <div>
           <p className="px-4 pb-4 pl-[3.6rem] text-[13px] leading-relaxed text-ink-muted">{text}</p>
         </div>
-      </div>
-    </li>
-  );
-}
-
-/* ── Flights ─────────────────────────────────────────────── */
-
-function Flights({ origin, destination, state, startDate }: { origin: string; destination: string; state: string; startDate?: string }) {
-  const data = useFlightFares(origin, destination, startDate);
-  return (
-    <section aria-labelledby="spatial-flights-heading">
-      <Heading id="spatial-flights-heading" icon={Plane}>Flight fares</Heading>
-
-      {data.status === "loading" && <Loading>Checking recent fares…</Loading>}
-
-      {(data.status === "error" || data.status === "unavailable" || data.status === "no_origin_airport") && (
-        <Notice title="No fares to show" icon={<Plane size={17} aria-hidden="true" />}>{data.message}</Notice>
-      )}
-
-      {data.status === "ok" && (
-        <>
-          <p className="-mt-1 mb-4 text-[13px] leading-relaxed text-ink-muted">
-            Lowest one-way fares from {data.origin.name} ({data.origin.code}) to airports in or serving {state}
-            {data.month ? ` in ${monthLabel(data.month)}` : " on upcoming dates"}, as found in recent Aviasales searches.
-            Fares and seats change quickly, so check the price before you book.
-          </p>
-
-          {data.fares.length === 0 ? (
-            <Notice title="No recent fares found" icon={<Plane size={17} aria-hidden="true" />}>
-              Aviasales has no recent fares from {data.origin.name} to these airports{data.month ? ` in ${monthLabel(data.month)}` : ""}.
-              Check airline websites directly.
-            </Notice>
-          ) : (
-            <ul className="space-y-3 @container">
-              {data.fares.map((f, i) => <FlightTicket key={f.airport.code} f={f} from={data.origin} index={i} />)}
-            </ul>
-          )}
-
-          {data.noFares.length > 0 && data.fares.length > 0 && (
-            <p className="mt-2.5 text-[12.5px] text-ink-muted">No recent fares to {data.noFares.map((a) => a.city).join(", ")}.</p>
-          )}
-          <p className="mt-2 text-[12px] text-ink-muted">
-            Fare data from Travelpayouts (Aviasales). Links to Aviasales may be affiliate links.{" "}
-            <Link href="/privacy#affiliate-disclosure" className="underline underline-offset-2 hover:text-ink">Affiliate disclosure</Link>
-          </p>
-        </>
-      )}
-    </section>
-  );
-}
-
-/** One fare as an airline ticket: codes and route across the top, fare and booking link on the stub. */
-function FlightTicket({ f, from, index }: { f: FareOption; from: { code: string; name: string }; index: number }) {
-  return (
-    <li className={`${styles.ticket} ${styles.reveal} flex flex-col overflow-hidden @xl:flex-row`} style={{ "--i": index } as React.CSSProperties}>
-      <div className="min-w-0 flex-1 px-5 pb-4 pt-4">
-        <p className="flex items-center justify-between gap-3 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-muted">
-          <span className="truncate">{f.airline || "Airline not listed"}</span>
-          <span className="shrink-0">One-way · {stopsLabel(f.stops)}</span>
-        </p>
-
-        <div className="mt-3 grid grid-cols-[auto_1fr_auto] items-end gap-3">
-          <div>
-            <p className={`${SERIF} text-[2.1rem] font-[630] leading-none tracking-[-0.02em] text-ink`}>{from.code}</p>
-            <p className="mt-1.5 text-[12.5px] text-ink-muted">{from.name}</p>
-            <p className="font-mono text-[14px] font-medium text-ink">{f.departureTime}</p>
-          </div>
-          <div className="pb-7 text-center" aria-hidden="true">
-            <p className="font-mono text-[11px] text-ink-muted">{f.durationMin ? duration(f.durationMin) : "—"}</p>
-            <div className={`${styles.flightPath} mt-2`}>
-              <span className="absolute -left-0.5 -top-[4px] h-1.5 w-1.5 rounded-full bg-brand" />
-              <Plane size={15} className="absolute left-1/2 -top-[8.5px] -translate-x-1/2 rotate-45 bg-white px-0.5 text-brand" />
-              <span className="absolute -right-0.5 -top-[4px] h-1.5 w-1.5 rounded-full border border-brand bg-white" />
-            </div>
-          </div>
-          <div className="text-right">
-            <p className={`${SERIF} text-[2.1rem] font-[630] leading-none tracking-[-0.02em] text-ink`}>{f.airport.code}</p>
-            <p className="mt-1.5 text-[12.5px] text-ink-muted">{f.airport.city}</p>
-            <p className="font-mono text-[14px] text-transparent" aria-hidden="true">·</p>
-          </div>
-        </div>
-        <p className="sr-only">
-          {f.airline || "Airline not listed"}, {from.name} to {f.airport.city}, departs {dayFull(f.departureDate)} at {f.departureTime}.
-          {f.durationMin ? ` Journey time ${duration(f.durationMin)}.` : ""} {stopsLabel(f.stops)}.
-        </p>
-
-        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line pt-3">
-          <div>
-            <dt className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-ink-muted">Departs</dt>
-            <dd className="text-[13px] text-ink">{shortDay(f.departureDate)}</dd>
-          </div>
-          <div>
-            <dt className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-ink-muted">Duration</dt>
-            <dd className="text-[13px] text-ink">{f.durationMin ? duration(f.durationMin) : "Not listed"}</dd>
-          </div>
-        </dl>
-      </div>
-
-      <div className={`${styles.stub} ${styles.stubSide} flex shrink-0 flex-row items-center justify-between gap-4 px-5 py-4 @xl:w-[184px] @xl:flex-col @xl:items-start @xl:justify-center`}>
-        <div>
-          <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-ink-muted">Lowest fare</p>
-          <p className={`${SERIF} text-[1.65rem] font-[630] leading-tight tracking-[-0.01em] text-ink`}>{inr(f.price)}</p>
-          <p className="text-[11.5px] text-ink-muted">{f.foundOn ? `Fare found ${dayShort(f.foundOn)}` : "Date found not shown"}</p>
-        </div>
-        <a
-          href={f.link}
-          target="_blank"
-          rel="sponsored noopener noreferrer"
-          className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-[#1C3124]/25 bg-white px-4 text-[13px] font-medium text-ink transition-colors hover:border-brand hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand @xl:mt-3"
-        >
-          Check on Aviasales<ExternalLink size={12} aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span>
-        </a>
       </div>
     </li>
   );
