@@ -81,6 +81,13 @@
   height: 600px;
   background: linear-gradient(180deg, #eef1ec 0 56px, #dfe6dd 56px 470px, #f4f6f3 470px);
 }
+/* Before Instagram's script swaps it for the embed, the blockquote looks like the skeleton. */
+.frame :global(blockquote.instagram-media) {
+  display: flex;
+  align-items: flex-end;
+  height: 600px;
+  background: linear-gradient(180deg, #eef1ec 0 56px, #dfe6dd 56px 470px, #f4f6f3 470px) !important;
+}
 .fallback { display: block; padding: 20px; font-size: 14px; color: var(--color-ink); }
 
 /* ── Liquid Glass attribution ─────────────────────────────── */

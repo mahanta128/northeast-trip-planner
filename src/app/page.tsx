@@ -6,6 +6,7 @@ import HomeHero from "./components/home/HomeHero";
 import AskRhyeBar from "./components/home/AskRhyeBar";
 import HowItWorks from "./components/home/HowItWorks";
 import EndlessJourney from "./components/lens/EndlessJourney";
+import StickyPlanJourney from "./components/home/StickyPlanJourney";
 import NortheastPulse from "./components/pulse/NortheastPulse";
 import { LIVE_PULSE_COMMENTS, LIVE_PULSE_FETCHED_AT } from "./components/pulse/liveFeed";
 import { HOME_PHOTOS } from "./components/home/photos";
@@ -37,6 +38,7 @@ export default function Home() {
         <HowItWorks cards={false} />
         <EndlessJourney variant="ribbon" />
       </main>
+      <StickyPlanJourney />
       <SiteFooter photos={HOME_PHOTOS} />
     </div>
   );
