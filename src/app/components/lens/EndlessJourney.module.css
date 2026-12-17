@@ -1,0 +1,127 @@
+/* The Endless Journey: Instagram embeds drifting in a seamless loop.
+   One transform animation per row; frames are a fixed width, so speed is
+   (set width / duration) px per second whatever each photo's shape. */
+.section {
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --row-h: 680px;
+  padding-block: 16px 96px;
+}
+.rows { display: grid; gap: 20px; }
+
+/* Each row: a fixed height (no shift while embeds load), edges dissolving into the page. */
+.viewport {
+  position: relative;
+  height: var(--row-h);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+}
+.track {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  width: max-content;
+  height: 100%;
+  padding-inline: calc(var(--gap) / 2);
+}
+
+/* ── Auto mode (fine pointer, motion allowed) ─────────────── */
+[data-mode="auto"] .track {
+  animation: journey-left var(--dur) linear infinite;
+  will-change: transform;
+}
+[data-mode="auto"] .track[data-dir="right"] { animation-name: journey-right; }
+@keyframes journey-left { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(calc(var(--shift) * -1), 0, 0); } }
+@keyframes journey-right { from { transform: translate3d(calc(var(--shift) * -1), 0, 0); } to { transform: translate3d(0, 0, 0); } }
+
+/* Pause: this row on hover or keyboard focus; every row with the control or offscreen. */
+.viewport:hover .track,
+.viewport:focus-within .track,
+[data-paused="true"] .track { animation-play-state: paused; }
+
+/* ── Manual mode (touch, reduced motion): a native swipe scroller ─ */
+[data-mode="manual"] .viewport {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+}
+[data-mode="manual"] .viewport::-webkit-scrollbar { display: none; }
+[data-mode="manual"] .track { padding-inline: max(20px, calc((100vw - 1184px) / 2)); }
+[data-mode="manual"] .card { scroll-snap-align: center; }
+
+/* ── Frame ─────────────────────────────────────────────── */
+.card {
+  position: relative;
+  flex: 0 0 var(--card-w);
+  width: var(--card-w);
+}
+.frame {
+  overflow: hidden;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(20 30 24 / 0.05), 0 22px 44px -26px rgb(20 30 24 / 0.4);
+  transition: transform 650ms var(--ease), box-shadow 650ms var(--ease);
+}
+/* Instagram draws its own 1px border and 3px corners; our frame supplies both. */
+.frame :global(iframe.instagram-media) { border: 0 !important; border-radius: 0 !important; margin: 0 !important; box-shadow: none !important; }
+@media (hover: hover) and (pointer: fine) {
+  .card:hover .frame { transform: scale(1.03); box-shadow: 0 1px 2px rgb(20 30 24 / 0.06), 0 30px 60px -28px rgb(20 30 24 / 0.5); }
+}
+
+/* The whole frame is the link (see Frame in EndlessJourney.tsx). */
+.hit { position: absolute; inset: 0; z-index: 3; border-radius: 20px; outline-offset: 4px; }
+.hit:focus-visible { outline: 2px solid var(--color-brand); }
+.card:has(.hit:focus-visible) .frame { transform: scale(1.03); }
+
+/* Same size as a typical embed, so nothing moves when Instagram fills it. */
+.skeleton {
+  height: 600px;
+  background: linear-gradient(180deg, #eef1ec 0 56px, #dfe6dd 56px 470px, #f4f6f3 470px);
+}
+.fallback { display: block; padding: 20px; font-size: 14px; color: var(--color-ink); }
+
+/* ── Liquid Glass attribution ─────────────────────────────── */
+/* It sits over Instagram's white footer, so the glass is dense: the text
+   beneath must not read through, and white text holds well over 4.5:1. */
+.panel {
+  position: absolute;
+  z-index: 2;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  border-radius: 16px;
+  padding: 14px 16px 11px;
+  color: #fff;
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.02) 55%),
+    rgb(16 34 24 / 0.88);
+  -webkit-backdrop-filter: blur(28px) saturate(1.6) brightness(0.8);
+  backdrop-filter: blur(28px) saturate(1.6) brightness(0.8);
+  border: 1px solid rgb(255 255 255 / 0.22);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 16px 30px -18px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  transform: translate3d(0, 12px, 0) scale(0.98);
+  transition: opacity 600ms var(--ease), transform 600ms var(--ease);
+  pointer-events: none;
+}
+.card:hover .panel,
+.card:focus-within .panel { opacity: 1; transform: none; }
+/* Touch screens have no hover: the details sit under the post instead. */
+@media (hover: none) {
+  .panel { position: relative; inset: auto; margin-top: 10px; opacity: 1; transform: none; }
+  .section { --row-h: 820px; }
+}
+
+/* ── Accessibility ───────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .track { animation: none !important; }
+  .frame, .panel { transition: opacity 200ms linear; }
+  .card:hover .frame { transform: none; }
+  .panel { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .panel { background: rgb(14 26 19); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

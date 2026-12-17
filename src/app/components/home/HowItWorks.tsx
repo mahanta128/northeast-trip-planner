@@ -28,7 +28,8 @@ const POINTS: { num: string; label: string; body: string; photo: Photo }[] = [
   },
 ];
 
-export default function HowItWorks() {
+/** cards={false}: intro only (design-lab preview of the photo gallery that would follow it). */
+export default function HowItWorks({ cards = true }: { cards?: boolean }) {
   return (
     <section id="about" aria-labelledby="how-heading" className="bg-surface-alt scroll-mt-6">
       <div className="mx-auto max-w-[1280px] px-5 sm:px-8 lg:px-12 py-20 sm:py-24">
@@ -42,6 +43,7 @@ export default function HowItWorks() {
           </p>
         </div>
 
+        {cards && (<>
         <ol className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3 md:gap-6">
           {POINTS.map(({ num, label, body, photo }) => (
             <li
@@ -73,6 +75,7 @@ export default function HowItWorks() {
         <p className="mt-12 text-[13px] text-ink-muted">
           Rhinotrek is a small independent tool. No sponsored listings. No paid placements.
         </p>
+        </>)}
       </div>
     </section>
   );
