@@ -1,0 +1,150 @@
+/* The Northeast Pulse — panel, card material and choreography.
+   Timing: 700 ms entrance (12 px rise, 0.97 → 1 scale, fade in), hold,
+   600 ms fade out. One animation of 8 900 ms; the component mounts each card
+   and removes it 100 ms after it has faded. */
+
+/* Sage panel: mist on the left, a soft green glow on the right. */
+.panel {
+  background:
+    radial-gradient(60% 70% at 88% 45%, rgb(196 216 186 / 0.85), transparent 70%),
+    radial-gradient(50% 60% at 15% 100%, rgb(214 228 206 / 0.7), transparent 70%),
+    linear-gradient(135deg, #f4f5f0 0%, #e9eee4 55%, #e2eadb 100%);
+}
+
+/* Three rows in a zig-zag; rows are taller than the tallest card (4 lines and
+   a two-line footer on phones, 3 lines from 1024px), so
+   cards sit close but never cover each other. */
+.canvas {
+  height: 43rem;
+}
+
+.slot {
+  position: absolute;
+  max-width: min(calc(100% - 1rem), 36rem);
+}
+
+.slot0 { top: 0; left: 0; }
+.slot1 { top: 14.25rem; right: 0; }
+.slot2 { top: 28.5rem; left: 0.5rem; }
+
+@media (min-width: 640px) {
+  .slot2 { left: 6%; }
+}
+
+@media (min-width: 1024px) {
+  .text { -webkit-line-clamp: 3; }
+  .canvas { height: 33rem; }
+  .slot1 { top: 11rem; }
+  .slot2 { top: 22rem; left: 7%; }
+}
+
+/* Liquid Glass cards (a deliberate brand choice: Apple keeps this material
+   for controls). Clear enough to show the panel's glow, with a sheen from the
+   top-left, a bright rim and a soft lift. Text colours are chosen to pass
+   4.5:1 on the clearest part of the glass over the deepest green. */
+.card {
+  position: relative;
+  width: max-content;
+  max-width: 100%;
+  min-width: min(100%, 19rem);
+  border-radius: 20px;
+  background-color: rgb(255 255 255 / 0.4);
+  background-image: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.55) 0%,
+    rgb(255 255 255 / 0.06) 45%,
+    rgb(255 255 255 / 0.18) 100%
+  );
+  -webkit-backdrop-filter: blur(22px) saturate(1.7) brightness(1.04);
+  backdrop-filter: blur(22px) saturate(1.7) brightness(1.04);
+  border: 1px solid rgb(255 255 255 / 0.65);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    inset 1px 0 0 rgb(255 255 255 / 0.45),
+    inset 0 -1px 0 rgb(255 255 255 / 0.25),
+    inset 0 -12px 24px -18px rgb(30 52 40 / 0.18),
+    0 20px 44px -16px rgb(30 52 40 / 0.22),
+    0 2px 6px rgb(30 52 40 / 0.06);
+  padding: 1.3rem 1.6rem 1.15rem;
+  animation: pulseLife 8900ms both;
+  will-change: opacity, transform;
+}
+
+/* A thin specular highlight along the top edge. */
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0 18% auto 18%;
+  height: 1px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 1), transparent);
+  pointer-events: none;
+}
+
+.paused .card {
+  animation-play-state: paused;
+}
+
+.text {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+@keyframes pulseLife {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  7.865% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: linear;
+  }
+  93.258% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: ease-in;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+/* Reduce Motion: no rise or scale, fades only. */
+@keyframes pulseFade {
+  0% { opacity: 0; }
+  7.865% { opacity: 1; }
+  93.258% { opacity: 1; animation-timing-function: ease-in; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation-name: pulseFade;
+    will-change: opacity;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .card {
+    background-image: none;
+    background-color: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .card {
+    background-image: none;
+    background-color: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: #68716b;
+  }
+}

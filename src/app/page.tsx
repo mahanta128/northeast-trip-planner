@@ -5,6 +5,8 @@ import SiteFooter from "./components/site/SiteFooter";
 import HomeHero from "./components/home/HomeHero";
 import AskRhyeBar from "./components/home/AskRhyeBar";
 import HowItWorks from "./components/home/HowItWorks";
+import NortheastPulse from "./components/pulse/NortheastPulse";
+import { LIVE_PULSE_COMMENTS, LIVE_PULSE_FETCHED_AT } from "./components/pulse/liveFeed";
 import { HOME_PHOTOS } from "./components/home/photos";
 
 /** RHYE's transparent render, if present (see public/rhye). */
@@ -22,6 +24,13 @@ export default function Home() {
       <main>
         <HomeHero mascot={findMascot()} />
         <AskRhyeBar />
+        {LIVE_PULSE_COMMENTS.length >= 3 && (
+          <NortheastPulse
+            comments={LIVE_PULSE_COMMENTS}
+            fetchedAt={LIVE_PULSE_FETCHED_AT}
+            note="Top comments from YouTube travel videos about the Northeast"
+          />
+        )}
         <HowItWorks />
       </main>
       <SiteFooter photos={HOME_PHOTOS} />
