@@ -4,7 +4,6 @@ import SiteHeader from "./components/site/SiteHeader";
 import SiteFooter from "./components/site/SiteFooter";
 import HomeHero from "./components/home/HomeHero";
 import AskRhyeBar from "./components/home/AskRhyeBar";
-import HowItWorks from "./components/home/HowItWorks";
 import EndlessJourney from "./components/lens/EndlessJourney";
 import StickyPlanJourney from "./components/home/StickyPlanJourney";
 import NortheastPulse from "./components/pulse/NortheastPulse";
@@ -35,8 +34,7 @@ export default function Home() {
             note="Top comments from YouTube travel videos about the Northeast"
           />
         )}
-        <HowItWorks cards={false} />
-        <EndlessJourney variant="ribbon" />
+        <EndlessJourney variant="ribbon" id="about" />
       </main>
       <StickyPlanJourney />
       <SiteFooter photos={HOME_PHOTOS} />

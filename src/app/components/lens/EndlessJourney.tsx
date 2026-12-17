@@ -43,7 +43,8 @@ function rowsFor(variant: JourneyVariant): Row[] {
  * Motion is one CSS transform per row. On touch screens, and with reduced
  * motion, rows become native swipeable scrollers instead.
  */
-export default function EndlessJourney({ variant = "filmstrip" }: { variant?: JourneyVariant }) {
+/** id: optional anchor (the homepage puts the header's "About" link, /#about, here). */
+export default function EndlessJourney({ variant = "filmstrip", id }: { variant?: JourneyVariant; id?: string }) {
   const ref = useRef<HTMLElement>(null);
   const [auto, setAuto] = useState(false); // decided on mount: fine pointer and motion allowed
   const [paused, setPaused] = useState(false);
@@ -77,6 +78,7 @@ export default function EndlessJourney({ variant = "filmstrip" }: { variant?: Jo
   return (
     <section
       ref={ref}
+      id={id}
       aria-labelledby="journey-heading"
       className={`${styles.section} bg-surface-alt`}
       data-mode={auto ? "auto" : "manual"}
