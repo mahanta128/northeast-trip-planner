@@ -1,32 +1,37 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { ArrowLeft, List, Map as MapIcon } from "lucide-react";
 import RhyeChat, { RhinoIcon } from "../RhyeChat";
 import { AdjustTripBar, LoadingState, TripResults, buildRhyeTripContext } from "../TripPlannerForm";
 import { validateJourney } from "@/lib/explorer/journey";
 import { parseTripPreferences } from "@/lib/trip/request";
 import { ExplorerProvider, useExplorer } from "./ExplorerContext";
-import ExplorerNav, { PANEL_ID, tabId } from "./ExplorerNav";
-import ExplorerTopBar from "./ExplorerTopBar";
+import { PANEL_ID, tabId } from "./ExplorerNav";
 import { useExplorerMapData } from "./useExplorerMapData";
-import TransportSection from "./sections/TransportSection";
+import SpatialTopBar from "./spatial/SpatialTopBar";
+import SpatialNav from "./spatial/SpatialNav";
+import SpatialTransport from "./spatial/SpatialTransport";
+import styles from "./spatial/spatial.module.css";
 import HotelsSection from "./sections/HotelsSection";
 import ExperiencesSection from "./sections/ExperiencesSection";
 import TripsSection from "./sections/TripsSection";
 
-const ExplorerMap = dynamic(() => import("./ExplorerMap"), {
+const SpatialMap = dynamic(() => import("./spatial/SpatialMap"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full items-center justify-center bg-workspace" role="status">
+    <div className="flex h-full items-center justify-center bg-[#eef1ec]" role="status">
       <span className="text-[13px] text-ink-muted">Loading map…</span>
     </div>
   ),
 });
+
+/** Results panel width on desktop, as a share of the space beside the rail. */
+const SPLIT = { min: 32, max: 58, initial: 40, step: 2 };
 
 /**
  * Travel Explorer. The journey (from/to), section and trip preferences live
@@ -50,6 +55,7 @@ export default function ExplorerShell({ rhyeEnabled = false }: { rhyeEnabled?: b
 
   const { origin, destination } = check;
   return (
+    <MotionConfig reducedMotion="user">
     <ExplorerProvider
       key={`${origin}|${destination.name}`}
       origin={origin}
@@ -63,6 +69,7 @@ export default function ExplorerShell({ rhyeEnabled = false }: { rhyeEnabled?: b
     >
       <Workspace rhyeEnabled={rhyeEnabled} />
     </ExplorerProvider>
+    </MotionConfig>
   );
 }
 
@@ -73,8 +80,25 @@ function Workspace({ rhyeEnabled }: { rhyeEnabled: boolean }) {
   const [rhyeOpen, setRhyeOpen] = useState(false);
   const map = useExplorerMapData(ex);
   const panelRef = useRef<HTMLElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [split, setSplit] = useState(SPLIT.initial);
+  const [dragging, setDragging] = useState(false);
 
   useEffect(() => { panelRef.current?.scrollTo({ top: 0 }); }, [section]);
+
+  const clamp = (v: number) => Math.min(SPLIT.max, Math.max(SPLIT.min, v));
+  const fromPointer = useCallback((clientX: number) => {
+    const row = rowRef.current?.getBoundingClientRect();
+    if (row) setSplit(clamp(((clientX - row.left) / row.width) * 100));
+  }, []);
+
+  function onDividerKey(e: React.KeyboardEvent) {
+    const keys: Record<string, number> = { ArrowLeft: -SPLIT.step, ArrowRight: SPLIT.step };
+    if (e.key in keys) { e.preventDefault(); setSplit((v) => clamp(v + keys[e.key]!)); }
+    else if (e.key === "Home") { e.preventDefault(); setSplit(SPLIT.min); }
+    else if (e.key === "End") { e.preventDefault(); setSplit(SPLIT.max); }
+    else if (e.key === "Enter") { e.preventDefault(); setSplit(SPLIT.initial); }
+  }
 
   const rhyeContext = trip.plan
     ? buildRhyeTripContext(trip.plan, trip.context)
@@ -94,7 +118,7 @@ function Workspace({ rhyeEnabled }: { rhyeEnabled: boolean }) {
             transition={{ duration: 0.18 }}
             aria-label="Ask RHYE"
             className={`print-hide fixed right-4 z-[640] flex h-14 w-14 items-center justify-center rounded-full bg-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:bottom-6 lg:right-6 ${
-              dossierOpen ? "bottom-5" : "bottom-[76px]"
+              dossierOpen ? "bottom-5" : "bottom-[84px]"
             }`}
             style={{ boxShadow: "0 4px 18px rgba(36,84,56,0.32)" }}
           >
@@ -144,60 +168,79 @@ function Workspace({ rhyeEnabled }: { rhyeEnabled: boolean }) {
   const selectedOnMap = ex.selectedMarkerId ? map.aliases[ex.selectedMarkerId] ?? ex.selectedMarkerId : null;
 
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-workspace">
-      <ExplorerTopBar key={`${origin}|${destination.name}`} origin={origin} destination={destination.name} />
+    <div className={`${styles.root} flex h-[100dvh] flex-col overflow-hidden bg-workspace`} style={{ "--results-w": `${split}%` } as React.CSSProperties}>
+      <SpatialTopBar key={`${origin}|${destination.name}`} origin={origin} destination={destination.name} />
 
       <div className="flex min-h-0 flex-1">
-        <ExplorerNav variant="rail" />
+        <SpatialNav variant="rail" />
 
-        <main
-          ref={panelRef}
-          id={PANEL_ID}
-          role="tabpanel"
-          aria-labelledby={tabId(section, "rail")}
-          tabIndex={-1}
-          className={`${mobileView === "map" ? "hidden lg:block" : ""} min-h-0 flex-1 overflow-y-auto bg-surface lg:w-[40%] lg:min-w-[380px] lg:max-w-[560px] lg:flex-none lg:border-r lg:border-line`}
-        >
-          <div className="mx-auto max-w-2xl px-5 pt-6 pb-40 lg:px-7 lg:pb-12">
-            {section === "transport" && <TransportSection />}
-            {section === "hotels" && <HotelsSection />}
-            {section === "experiences" && <ExperiencesSection />}
-            {section === "trips" && <TripsSection />}
-            <p className="mt-10 border-t border-line pt-4 text-[12px] text-ink-muted">
-              <Link href="/privacy" className="underline underline-offset-2 hover:text-ink">Privacy</Link>
-              {" · "}
-              <Link href="/privacy#affiliate-disclosure" className="underline underline-offset-2 hover:text-ink">Affiliate disclosure</Link>
-            </p>
+        <div ref={rowRef} className={`flex min-w-0 flex-1 ${dragging ? "select-none" : ""}`}>
+          <main
+            ref={panelRef}
+            id={PANEL_ID}
+            role="tabpanel"
+            aria-labelledby={tabId(section, "rail")}
+            tabIndex={-1}
+            className={`${mobileView === "map" ? "hidden lg:block" : ""} ${styles.results} min-h-0 min-w-0 overflow-y-auto bg-surface-alt`}
+          >
+            <div className="mx-auto max-w-[680px] px-5 pb-40 pt-7 lg:px-8 lg:pb-14">
+              {section === "transport" && <SpatialTransport />}
+              {section === "hotels" && <HotelsSection />}
+              {section === "experiences" && <ExperiencesSection />}
+              {section === "trips" && <TripsSection />}
+              <p className="mt-12 border-t border-line pt-4 text-[12px] text-ink-muted">
+                <Link href="/privacy" className="underline underline-offset-2 hover:text-ink">Privacy</Link>
+                {" · "}
+                <Link href="/privacy#affiliate-disclosure" className="underline underline-offset-2 hover:text-ink">Affiliate disclosure</Link>
+              </p>
+            </div>
+          </main>
+
+          {/* Resizable divider (desktop): drag, or arrow keys; Home/End for the limits, Enter to reset to 40:60. */}
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize results and map"
+            aria-controls={PANEL_ID}
+            aria-valuemin={SPLIT.min}
+            aria-valuemax={SPLIT.max}
+            aria-valuenow={Math.round(split)}
+            aria-valuetext={`Results ${Math.round(split)}%, map ${100 - Math.round(split)}%`}
+            tabIndex={0}
+            data-dragging={dragging}
+            className={`${styles.divider} hidden shrink-0 lg:block`}
+            onKeyDown={onDividerKey}
+            onDoubleClick={() => setSplit(SPLIT.initial)}
+            onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setDragging(true); }}
+            onPointerMove={(e) => { if (dragging) fromPointer(e.clientX); }}
+            onPointerUp={(e) => { e.currentTarget.releasePointerCapture(e.pointerId); setDragging(false); }}
+            onPointerCancel={() => setDragging(false)}
+          >
+            <span className={styles.dividerGrip} aria-hidden="true" />
           </div>
-        </main>
 
-        <section
-          aria-label="Map"
-          className={`${mobileView === "list" ? "hidden lg:block" : ""} relative min-h-0 flex-1 pb-[60px] lg:pb-0`}
-        >
-          <ExplorerMap
-            markers={map.markers}
-            line={map.line}
-            includeRegion={map.includeRegion}
-            selectedId={selectedOnMap}
-            onSelect={(id) => ex.setSelectedMarkerId(id)}
-          />
-        </section>
+          <section
+            aria-label="Map"
+            className={`${mobileView === "list" ? "hidden lg:block" : ""} relative min-h-0 min-w-0 flex-1 pb-[70px] lg:pb-0 ${dragging ? "pointer-events-none" : ""}`}
+          >
+            <SpatialMap markers={map.markers} line={map.line} includeRegion={map.includeRegion} selectedId={selectedOnMap} onSelect={(id) => ex.setSelectedMarkerId(id)} />
+          </section>
+        </div>
       </div>
 
-      <ExplorerNav variant="bar" />
+      <SpatialNav variant="bar" />
 
-      {/* Mobile List / Map toggle, above the tab bar and clear of the RHYE button */}
-      <div className="lg:hidden fixed bottom-[76px] left-1/2 z-[640] -translate-x-1/2">
-        <div role="group" aria-label="View" className="flex rounded-full border border-line bg-surface p-1 shadow-[0_2px_12px_rgba(32,33,36,0.12)]">
+      {/* Phones: List / Map, above the tab bar and clear of the RHYE button */}
+      <div className="fixed bottom-[84px] left-1/2 z-[640] -translate-x-1/2 lg:hidden">
+        <div role="group" aria-label="View" className="lg-glass flex rounded-full p-1">
           {(["list", "map"] as const).map((v) => (
             <button
               key={v}
               type="button"
               aria-pressed={mobileView === v}
               onClick={() => setMobileView(v)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand ${
-                mobileView === v ? "bg-brand text-white" : "text-ink"
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-medium transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-brand ${
+                mobileView === v ? "bg-[#1F4A33] text-white" : "text-ink"
               }`}
             >
               {v === "list" ? <List size={15} aria-hidden="true" /> : <MapIcon size={15} aria-hidden="true" />}

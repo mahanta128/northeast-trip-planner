@@ -1,0 +1,158 @@
+/* Spatial Journey Explorer.
+   Homepage tokens: forest brand, sage, line, 20–28px radii, Liquid Glass
+   only on the floating layer (top capsule, nav selection, map controls).
+   Motion: transform and opacity only, 450–650 ms, one ease. */
+.root { --ease: cubic-bezier(0.23, 1, 0.32, 1); --results-w: 40%; }
+
+/* ── Card reveal ─────────────────────────────────────────── */
+.reveal {
+  animation: reveal 600ms var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+@keyframes reveal {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ── Route overview tiles ────────────────────────────────── */
+.tile {
+  border-radius: 20px;
+  border: 1px solid var(--color-line);
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(20 30 24 / 0.04), 0 10px 24px -18px rgb(20 30 24 / 0.18);
+}
+
+/* ── Tickets (flights and trains) ────────────────────────── */
+.ticket {
+  position: relative;
+  border-radius: 22px;
+  border: 1px solid var(--color-line);
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(20 30 24 / 0.04), 0 14px 30px -22px rgb(20 30 24 / 0.28);
+  transition: transform 450ms var(--ease), box-shadow 450ms var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ticket:hover { transform: translate3d(0, -2px, 0); box-shadow: 0 1px 2px rgb(20 30 24 / 0.05), 0 20px 40px -22px rgb(20 30 24 / 0.36); }
+}
+/* The stub: perforation line plus two notches cut into the ticket edge. */
+.stub { position: relative; border-top: 1.5px dashed #c9d3c5; background: var(--color-surface-alt); }
+.stub::before, .stub::after {
+  content: "";
+  position: absolute;
+  top: -9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--color-workspace);
+  border: 1px solid var(--color-line);
+}
+.stub::before { left: -9px; }
+.stub::after { right: -9px; }
+@container (min-width: 36rem) {
+  .stubSide { border-top: 0; border-left: 1.5px dashed #c9d3c5; }
+  .stubSide::before { top: -9px; left: -9px; }
+  .stubSide::after { top: auto; bottom: -9px; right: auto; left: -9px; }
+}
+.flightPath {
+  position: relative;
+  height: 1px;
+  border-top: 1.5px dashed #b8c4b4;
+}
+
+/* ── Expandable tiles ("Ways to travel") ─────────────────── */
+.expand { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 450ms var(--ease); }
+.expand[data-open="true"] { grid-template-rows: 1fr; }
+.expand > div { overflow: hidden; }
+.chevron { transition: transform 450ms var(--ease); }
+[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+
+/* ── Navigation rail: glass selection pill ───────────────── */
+.navPill {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.92), rgb(232 238 229 / 0.85));
+  border: 1px solid rgb(255 255 255 / 0.9);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -8px 16px -12px rgb(30 52 40 / 0.18),
+    0 8px 18px -10px rgb(30 52 40 / 0.35),
+    0 1px 2px rgb(30 52 40 / 0.08);
+}
+
+/* ── Results / map split ─────────────────────────────────── */
+.results { flex: 1 1 0%; }
+@media (min-width: 1024px) {
+  .results { width: var(--results-w); flex: none; }
+}
+.divider {
+  position: relative;
+  width: 12px;
+  margin-inline: -6px;
+  z-index: 30;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.divider::before {
+  content: "";
+  position: absolute;
+  inset: 0 5.5px;
+  background: var(--color-line);
+  transition: background-color 200ms ease;
+}
+.dividerGrip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--color-line);
+  box-shadow: 0 2px 8px rgb(20 30 24 / 0.14);
+  transition: transform 300ms var(--ease), border-color 200ms ease;
+}
+.divider:hover::before, .divider[data-dragging="true"]::before { background: #b8c4b4; }
+.divider:hover .dividerGrip, .divider[data-dragging="true"] .dividerGrip { transform: translate(-50%, -50%) scale(1.12); border-color: #b8c4b4; }
+.divider:focus-visible .dividerGrip { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+
+/* ── Map ─────────────────────────────────────────────────── */
+/* CARTO Voyager, softened toward the homepage palette: natural greens and water, less saturation. */
+.map :global(.leaflet-tile-pane) { filter: saturate(0.82) sepia(0.08) brightness(1.02); }
+.map :global(.leaflet-container) { background: #eef1ec; font-family: inherit; }
+.mapFade { animation: mapIn 650ms var(--ease) both; }
+@keyframes mapIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Floating glass controls and legend over the map. */
+.mapGlass {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.86), rgb(255 255 255 / 0.72));
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  border: 1px solid rgb(255 255 255 / 0.9);
+  box-shadow: inset 0 1px 0 #fff, 0 10px 24px -12px rgb(20 30 24 / 0.35), 0 1px 3px rgb(20 30 24 / 0.08);
+}
+.mapButton {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink);
+  transition: background-color 200ms ease, transform 140ms var(--ease);
+}
+.mapButton:hover { background: rgb(255 255 255 / 0.7); }
+.mapButton:active { transform: scale(0.94); }
+.mapButton:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
+
+/* ── Accessibility ───────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .mapFade { animation: none; }
+  .ticket, .expand, .chevron, .dividerGrip { transition: none; }
+  .ticket:hover { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .mapGlass { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: var(--color-line); }
+  .navPill { background: var(--color-sage); }
+}
