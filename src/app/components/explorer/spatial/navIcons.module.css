@@ -1,0 +1,80 @@
+/* Animated Explorer nav icons. Resting state is the plain drawing; .play
+   runs one pass (700–1,200 ms) and ends exactly on the resting state. */
+.icon { overflow: visible; display: block; }
+.icon :is(g, path, rect, circle) { transform-box: fill-box; transform-origin: center; }
+.play { --ease: cubic-bezier(0.23, 1, 0.32, 1); }
+
+/* ── Transport: lift-off with a short trail ──────────────── */
+.trail, .trailFar { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+.play .arrow { animation: lift 900ms var(--ease) both; }
+.play .trail { animation: trail 900ms var(--ease) both; }
+.play .trailFar { animation: trail 900ms var(--ease) 90ms both; }
+@keyframes lift {
+  0% { transform: none; }
+  38% { transform: translate(2.2px, -2.2px) rotate(-4deg); }
+  62% { transform: translate(2.2px, -2.2px) rotate(-4deg); }
+  100% { transform: none; }
+}
+@keyframes trail {
+  0% { stroke-dashoffset: 1; opacity: 0; }
+  25% { opacity: 0.9; }
+  55% { stroke-dashoffset: 0; opacity: 0.7; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+/* ── Hotels: the pillow gives, a sparkle glints ──────────── */
+.sparkle { opacity: 0; transform: scale(0); stroke-width: 1.4; }
+.pillow { transform-origin: 50% 100%; }
+.play .pillow { animation: plump 1000ms var(--ease) both; transform-origin: 50% 100%; }
+.play .sparkle { animation: glint 1000ms var(--ease) 180ms both; }
+@keyframes plump {
+  0% { transform: none; }
+  28% { transform: scale(1.12, 0.74); }
+  56% { transform: scale(0.96, 1.1); }
+  100% { transform: none; }
+}
+@keyframes glint {
+  0% { opacity: 0; transform: scale(0) rotate(0deg); }
+  40% { opacity: 1; transform: scale(1) rotate(45deg); }
+  100% { opacity: 0; transform: scale(0.2) rotate(90deg); }
+}
+
+/* ── Experiences: sunrise behind the peak ────────────────── */
+.rays { opacity: 0; }
+.play .sun { animation: rise 1100ms var(--ease) both; }
+.play .rays { animation: rays 1100ms ease both; }
+@keyframes rise {
+  0% { transform: translateY(8px); }
+  72% { transform: translateY(-0.6px); }
+  100% { transform: none; }
+}
+@keyframes rays {
+  0%, 45% { opacity: 0; }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ── Trips: the route draws itself to the pin ────────────── */
+.route { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.play .route { animation: draw 1200ms var(--ease) both; }
+.play .pin { animation: drop 1200ms var(--ease) both; }
+.play .start { animation: ping 1200ms var(--ease) both; }
+@keyframes draw {
+  0% { stroke-dashoffset: 1; }
+  70%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes drop {
+  0%, 45% { opacity: 0; transform: translateY(-4px); }
+  68% { opacity: 1; transform: translateY(0.6px); }
+  82% { transform: translateY(-0.8px); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes ping {
+  0% { transform: scale(0.4); }
+  25% { transform: scale(1.2); }
+  45%, 100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play :is(g, path, rect, circle) { animation: none !important; }
+}
