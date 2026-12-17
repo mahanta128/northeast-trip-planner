@@ -5,6 +5,8 @@ import { Compass, Mountain, Plane, Route, Waves, type LucideIcon } from "lucide-
 import JourneySearch from "./JourneySearch";
 import HeroScene from "./HeroScene";
 import HeroDesktop from "./HeroDesktop";
+import HeroSceneRefined from "./refined/HeroSceneRefined";
+import HeroDesktopRefined from "./refined/HeroDesktopRefined";
 import { NE_DESTINATIONS } from "@/lib/places/northeast";
 
 /** Example routes shown as shortcuts. Editorial picks — not ranked by any usage data. */
@@ -30,13 +32,17 @@ const MUTED_ON_SKY = "text-[#5F6862]";
  * RHYE (HeroScene), then the search; side by side from lg.
  * The site header sits on top of it (SiteHeader variant="overlay").
  */
-export default function HomeHero({ mascot }: { mascot?: string | null }) {
+/** variant "refined" is the design-lab cinematic hero (see ./refined); the homepage uses "original". */
+export default function HomeHero({ mascot, variant = "original" }: { mascot?: string | null; variant?: "original" | "refined" }) {
+  const refined = variant === "refined";
+  const Desktop = refined ? HeroDesktopRefined : HeroDesktop;
+  const Scene = refined ? HeroSceneRefined : HeroScene;
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 
   return (
     <section className="relative isolate overflow-clip bg-[#EEF2F4] [container-type:inline-size]">
-      <HeroDesktop
+      <Desktop
         mascot={mascot}
         from={from}
         to={to}
@@ -64,12 +70,12 @@ export default function HomeHero({ mascot }: { mascot?: string | null }) {
         </div>
 
         <div className="-mx-5 -mt-4 sm:mx-auto sm:w-full sm:max-w-[560px] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:max-w-none lg:self-center">
-          <HeroScene mascot={mascot} />
+          <Scene mascot={mascot} />
         </div>
 
         <div className="relative z-10 min-w-0 lg:col-start-1 lg:row-start-2 lg:self-start">
           <div id="journey-search" className="relative z-20 scroll-mt-28 lg:mt-10">
-            <JourneySearch from={from} to={to} onFromChange={setFrom} onToChange={setTo} />
+            <JourneySearch refined={refined} from={from} to={to} onFromChange={setFrom} onToChange={setTo} />
           </div>
 
           <div className="mt-1">

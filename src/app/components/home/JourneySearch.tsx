@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeftRight, ArrowRight, MapPin } from "lucide-react";
 import PlaceCombobox from "./PlaceCombobox";
+import refinedStyles from "./refined/searchRefined.module.css";
 import { DESTINATION_SUGGESTIONS, ORIGIN_SUGGESTIONS } from "@/lib/places/northeast";
 import { exploreUrl, validateJourney } from "@/lib/explorer/journey";
 
@@ -16,13 +17,16 @@ interface Props {
   onDark?: boolean;
   /** Desktop hero styling: a divider between the two fields, the darker green button. */
   hero?: boolean;
+  /** Design-lab refined hero: richer glass, eased focus, tactile button. Behaviour is unchanged. */
+  refined?: boolean;
 }
 
 /**
  * Origin → destination search. "Plan journey" opens the Travel Explorer
  * (/explore) for that journey, on the Transport section.
  */
-export default function JourneySearch({ from, to, onFromChange, onToChange, onDark = false, hero = false }: Props) {
+export default function JourneySearch({ from, to, onFromChange, onToChange, onDark = false, hero = false, refined = false }: Props) {
+  const r = refined ? refinedStyles : null;
   const router = useRouter();
   const [error, setError] = useState("");
 
@@ -42,8 +46,8 @@ export default function JourneySearch({ from, to, onFromChange, onToChange, onDa
 
   return (
     <form onSubmit={submit} noValidate aria-label="Plan a journey" className="w-full">
-      <div className="flex flex-col sm:flex-row sm:items-center lg-glass rounded-[28px] sm:rounded-full p-2 sm:p-2.5">
-        <div className="min-w-0 sm:flex-1 rounded-2xl sm:rounded-full px-4 sm:pl-6 py-1.5 focus-within:ring-2 focus-within:ring-brand">
+      <div className={`flex flex-col sm:flex-row sm:items-center lg-glass rounded-[28px] sm:rounded-full p-2 sm:p-2.5 ${r?.glass ?? ""}`}>
+        <div className={`min-w-0 sm:flex-1 rounded-2xl sm:rounded-full px-4 sm:pl-6 py-1.5 ${r ? r.field : "focus-within:ring-2 focus-within:ring-brand"}`}>
           <PlaceCombobox
             label="From"
             name="from"
@@ -61,14 +65,14 @@ export default function JourneySearch({ from, to, onFromChange, onToChange, onDa
             type="button"
             onClick={swap}
             aria-label="Swap origin and destination"
-            className="absolute right-0 top-1/2 -translate-y-1/2 sm:static sm:translate-y-0 flex h-11 w-11 items-center justify-center rounded-full border border-line bg-white/70 text-ink hover:bg-white transition-colors focus-visible:outline-2 focus-visible:outline-brand"
+            className={`absolute right-0 top-1/2 -translate-y-1/2 sm:static sm:translate-y-0 flex h-11 w-11 items-center justify-center rounded-full border border-line bg-white/70 text-ink hover:bg-white transition-colors focus-visible:outline-2 focus-visible:outline-brand ${r?.swap ?? ""}`}
           >
             <ArrowLeftRight size={18} strokeWidth={1.8} className="rotate-90 sm:rotate-0" aria-hidden="true" />
           </button>
         </div>
         {hero && <div aria-hidden="true" className="ml-4 hidden h-12 w-px bg-line sm:block" />}
 
-        <div className="min-w-0 sm:flex-1 rounded-2xl sm:rounded-full px-4 sm:pl-6 py-1.5 mb-2 sm:mb-0 focus-within:ring-2 focus-within:ring-brand">
+        <div className={`min-w-0 sm:flex-1 rounded-2xl sm:rounded-full px-4 sm:pl-6 py-1.5 mb-2 sm:mb-0 ${r ? r.field : "focus-within:ring-2 focus-within:ring-brand"}`}>
           <PlaceCombobox
             label="To"
             name="to"
@@ -82,7 +86,7 @@ export default function JourneySearch({ from, to, onFromChange, onToChange, onDa
 
         <button
           type="submit"
-          className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-full ${hero ? "bg-[#1F4A33] font-medium" : "bg-brand font-semibold"} px-8 py-3.5 sm:py-[18px] text-[16px] sm:text-[17px] text-white shadow-[0_10px_24px_rgba(36,84,56,0.28)] hover:bg-brand-hover transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}
+          className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-full ${hero ? "bg-[#1F4A33] font-medium" : "bg-brand font-semibold"} px-8 py-3.5 sm:py-[18px] text-[16px] sm:text-[17px] text-white shadow-[0_10px_24px_rgba(36,84,56,0.28)] hover:bg-brand-hover transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${r?.plan ?? ""}`}
         >
           Plan journey
           <ArrowRight size={18} strokeWidth={2} aria-hidden="true" />

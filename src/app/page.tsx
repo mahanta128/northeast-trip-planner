@@ -10,9 +10,10 @@ import { LIVE_PULSE_COMMENTS, LIVE_PULSE_FETCHED_AT } from "./components/pulse/l
 import { HOME_PHOTOS } from "./components/home/photos";
 import { isRhyeEnabled } from "@/lib/flags/rhye";
 
-/** RHYE's transparent render, if present (see public/rhye). */
+/** RHYE's transparent render, if present (see public/rhye). The refined copy
+ *  (edge-cleaned, see scripts/refine-rhye.py) comes first. */
 function findMascot(): string | null {
-  for (const file of ["rhye-mascot.webp", "rhye-mascot.png"]) {
+  for (const file of ["rhye-mascot-refined.png", "rhye-mascot.webp", "rhye-mascot.png"]) {
     if (fs.existsSync(path.join(process.cwd(), "public", "rhye", file))) return `/rhye/${file}`;
   }
   return null;
@@ -23,7 +24,7 @@ export default function Home() {
     <div className="min-h-screen w-full overflow-x-clip bg-surface text-ink">
       <SiteHeader variant="overlay" />
       <main>
-        <HomeHero mascot={findMascot()} />
+        <HomeHero variant="refined" mascot={findMascot()} />
         {isRhyeEnabled() && <AskRhyeBar />}
         {LIVE_PULSE_COMMENTS.length >= 3 && (
           <NortheastPulse
