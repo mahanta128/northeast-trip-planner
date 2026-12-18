@@ -23,7 +23,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     const v = params[k];
     return Boolean((Array.isArray(v) ? v[0] : v)?.trim());
   };
-  if (!has("from") || !has("to")) redirect("/");
+  if (!has("from") || !has("to")) redirect("/plan-a-trip");
 
   return (
     <Suspense fallback={<div className="min-h-screen bg-workspace" />}>

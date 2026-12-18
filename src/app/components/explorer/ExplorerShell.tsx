@@ -46,7 +46,7 @@ export default function ExplorerShell({ rhyeEnabled = false }: { rhyeEnabled?: b
       <div className="min-h-screen bg-surface px-5 pt-24 text-center">
         <h1 className="text-[1.4rem] font-bold text-ink">We couldn&apos;t open this journey</h1>
         <p className="mx-auto mt-2 max-w-md text-[15px] text-ink-muted">{check.error}</p>
-        <Link href="/" className="mt-7 inline-flex rounded-full bg-brand px-6 py-3 text-[15px] font-semibold text-white hover:bg-brand-hover">
+        <Link href="/plan-a-trip" className="mt-7 inline-flex rounded-full bg-brand px-6 py-3 text-[15px] font-semibold text-white hover:bg-brand-hover">
           New search
         </Link>
       </div>

@@ -15,7 +15,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
     const s = (Array.isArray(v) ? v[0] : v)?.trim();
     if (s) out.set(key, s.slice(0, 80));
   }
-  if (!out.get("from") || !out.get("to")) redirect("/");
+  if (!out.get("from") || !out.get("to")) redirect("/plan-a-trip");
   out.set("section", "trips");
   redirect(`/explore?${out.toString()}`);
 }
