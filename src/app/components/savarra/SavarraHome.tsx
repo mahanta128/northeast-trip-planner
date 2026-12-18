@@ -167,7 +167,7 @@ export default function SavarraHome({ posts, postsFetchedAt, postsAccounts, puls
       const sticky = q("[data-sticky-plan]")[0];
       const stickyST = ScrollTrigger.create({
         trigger: q("[data-hero-area]")[0],
-        start: () => `top+=${window.innerHeight * (0.15 + (desktop ? 1.8 : 0) + 0.05)} top`,
+        start: () => `top+=${window.innerHeight * (0.15 + (desktop ? 1.8 : 1.3) + 0.05)} top`,
         end: "max",
         onToggle: (self) => {
           sticky?.toggleAttribute("data-on", self.isActive);
@@ -195,14 +195,14 @@ export default function SavarraHome({ posts, postsFetchedAt, postsAccounts, puls
         const at = (vhIn: number) => () => `top+=${window.innerHeight * (0.15 + vhIn)} top`;
         gsap.fromTo(q("[data-hero-stage]"), { scale: 1.14 }, {
           scale: 1, ease: "none",
-          scrollTrigger: { trigger: area, start: at(0), end: at(desktop ? 2 : 0.5), scrub: 0.25 },
+          scrollTrigger: { trigger: area, start: at(0), end: at(desktop ? 2 : 1.3), scrub: 0.25 },
         });
         gsap.to(q("[data-wordmark-wrap]"), {
           yPercent: desktop ? -100 : -60, scale: desktop ? 0.5 : 1, opacity: 0, ease: "none",
-          scrollTrigger: { trigger: area, start: at(0), end: at(desktop ? 1 : 0.01), scrub: 0.25 },
+          scrollTrigger: { trigger: area, start: at(desktop ? 0 : 0.45), end: at(desktop ? 1 : 1.05), scrub: 0.25 },
         });
         gsap.timeline({
-          scrollTrigger: { trigger: area, start: at(desktop ? 1.8 : 0), end: "bottom bottom", scrub: 1 },
+          scrollTrigger: { trigger: area, start: at(desktop ? 1.8 : 1.3), end: "bottom bottom", scrub: 1 },
         })
           .to(q("[data-hero-w]"), { scale: desktop ? 0.3 : 0.55, ease: "rtOut", duration: 1 }, 0)
           .to(q("[data-hero-s]"), { opacity: 0, ease: "none", duration: 0.33 }, 0);
