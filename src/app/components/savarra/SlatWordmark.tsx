@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
-import { slatCanvas, wordmarkTexture, type SlatLayer } from "../../components/savarra/slat";
+import { slatCanvas, wordmarkTexture, type SlatLayer } from "./slat";
 
 /** The homepage's line-drawn "RHINOTREK" wordmark (same renderer, font and colour), drawing in on load. */
 export default function SlatWordmark() {
@@ -39,10 +39,10 @@ export default function SlatWordmark() {
   }, []);
 
   return (
-    <span role="img" aria-label="Rhinotrek" style={{ display: "block", width: "min(68vw, 980px)", aspectRatio: "980 / 182" }}>
+    <span role="img" aria-label="Rhinotrek" style={{ position: "relative", display: "block", width: "min(68vw, 980px)", aspectRatio: "980 / 182", minHeight: 0 }}>
       <canvas
         ref={ref}
-        style={{ display: "block", width: "100%", height: "100%", filter: "drop-shadow(0 3px 14px rgb(8 20 14 / 0.5))" }}
+        style={{ position: "absolute", inset: 0, display: "block", width: "100%", height: "100%", filter: "drop-shadow(0 3px 14px rgb(8 20 14 / 0.5))" }}
       />
     </span>
   );

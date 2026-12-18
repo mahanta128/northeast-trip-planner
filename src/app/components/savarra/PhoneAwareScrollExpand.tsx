@@ -1,8 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import ScrollExpand from "../../components/react-bits/ScrollExpand";
-import type { ScrollExpandProps } from "../../components/react-bits/ScrollExpand";
+import ScrollExpand from "../react-bits/ScrollExpand";
+import type { ScrollExpandProps } from "../react-bits/ScrollExpand";
 
 const PHONE = "(max-width: 640px)";
 const subscribe = (cb: () => void) => {

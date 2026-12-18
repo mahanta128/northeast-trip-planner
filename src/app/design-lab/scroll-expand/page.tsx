@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import ScrollExpand from "./PhoneAwareScrollExpand";
+import ScrollExpand from "../../components/savarra/PhoneAwareScrollExpand";
 import s from "./lab.module.css";
-import SlatWordmark from "./SlatWordmark";
+import SlatWordmark from "../../components/savarra/SlatWordmark";
 
 export const metadata: Metadata = {
   title: "Design lab · ScrollExpand (React Bits)",

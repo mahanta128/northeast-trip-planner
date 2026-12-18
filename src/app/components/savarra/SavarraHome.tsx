@@ -7,6 +7,9 @@ import { ArrowUpRight, Heart } from "lucide-react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { CustomEase } from "gsap/CustomEase";
+import HeroExpand from "./HeroExpand";
+import StarBorder from "../react-bits/StarBorder";
+import Magnet from "../react-bits/Magnet";
 import { slatCanvas, wordmarkTexture, bandTexture, type SlatLayer } from "./slat";
 import type { LensPost } from "../lens/types";
 import s from "./savarra.module.css";
@@ -171,20 +174,22 @@ export default function SavarraHome({ posts, postsFetchedAt, postsAccounts, puls
         gsap.from(q("[data-nav] > *, [data-info] > *"), {
           yPercent: 60, opacity: 0, duration: 1.2, delay: 0.3, stagger: 0.1, ease: "rtOut",
         });
-        gsap.from(q("[data-badge]"), { scale: 0, rotate: -25, opacity: 0, duration: 1.2, delay: 0.5, ease: "rtOut" });
 
         // ── Hero scroll: slow push-in, the type lifts away, then the hero shrinks into a window ──
         const area = q("[data-hero-area]")[0];
+        // The hero sits 15vh under the opening ScrollExpand (see .heroAfterExpand): its
+        // scroll story starts at the handover, \`vhIn\` screens into the hero area after that.
+        const at = (vhIn: number) => () => `top+=${window.innerHeight * (0.15 + vhIn)} top`;
         gsap.fromTo(q("[data-hero-stage]"), { scale: 1.14 }, {
           scale: 1, ease: "none",
-          scrollTrigger: { trigger: area, start: "top top", end: "75% bottom", scrub: 0.25 },
+          scrollTrigger: { trigger: area, start: at(0), end: at(desktop ? 2 : 0.5), scrub: 0.25 },
         });
         gsap.to(q("[data-wordmark-wrap]"), {
           yPercent: desktop ? -100 : -60, scale: desktop ? 0.5 : 1, opacity: 0, ease: "none",
-          scrollTrigger: { trigger: area, start: "top top", end: "50% bottom", scrub: 0.25 },
+          scrollTrigger: { trigger: area, start: at(0), end: at(desktop ? 1 : 0.01), scrub: 0.25 },
         });
         gsap.timeline({
-          scrollTrigger: { trigger: area, start: desktop ? "70% bottom" : "50% bottom", end: "bottom bottom", scrub: 1 },
+          scrollTrigger: { trigger: area, start: at(desktop ? 1.8 : 0), end: "bottom bottom", scrub: 1 },
         })
           .to(q("[data-hero-w]"), { scale: desktop ? 0.3 : 0.55, ease: "rtOut", duration: 1 }, 0)
           .to(q("[data-hero-s]"), { opacity: 0, ease: "none", duration: 0.33 }, 0);
@@ -285,8 +290,11 @@ export default function SavarraHome({ posts, postsFetchedAt, postsAccounts, puls
         <Script src="https://www.instagram.com/embed.js" strategy="afterInteractive" onReady={() => window.instgrm?.Embeds.process()} />
       )}
 
+      {/* ── 0 · Opening: the photo card expands on a black stage, then hands over to the hero ── */}
+      <HeroExpand src={HERO} />
+
       {/* ── 1 · Hero ── */}
-      <section className={s.heroArea} data-hero-area id="top">
+      <section className={`${s.heroArea} ${s.heroAfterExpand}`} data-hero-area id="top">
         <div className={s.heroW} data-hero-w>
           <div className={s.heroStage} data-hero-stage>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -308,7 +316,27 @@ export default function SavarraHome({ posts, postsFetchedAt, postsAccounts, puls
               </div>
               <Link href="/" className={s.logo} aria-label="Rhinotrek home">RHINOTREK</Link>
               <div className={s.navRight}>
-                <Link href={PLAN_HREF} className={`${s.lbl} ${s.pillBtn}`} data-magnetic>Plan a trip</Link>
+                <StarBorder
+                  as={Link}
+                  href={PLAN_HREF}
+                  className={`${s.lbl} ${s.starPill}`}
+                  data-magnetic
+                  color="#ffffff"
+                  trailColor="#ffffff"
+                  duration={4}
+                  direction="clockwise"
+                  stars={1}
+                  trailLength={0.3}
+                  thickness={1}
+                  radius={12}
+                  glow={0.6}
+                  hover="lap"
+                  sparkle={false}
+                  clickPulse
+                  theme="dark"
+                >
+                  Plan a Trip
+                </StarBorder>
               </div>
             </nav>
 
@@ -318,14 +346,21 @@ export default function SavarraHome({ posts, postsFetchedAt, postsAccounts, puls
               <canvas className={s.wordmark} data-wordmark />
             </div>
 
-            <Link href={PLAN_HREF} className={`${s.lbl} ${s.badge}`} data-badge data-magnetic>
-              Plan your<br />trip
-            </Link>
 
             <div className={s.info} data-info>
               <div><b className={s.lbl}>Eight states</b><span className={s.lbl}>One journey</span></div>
               <div><b className={s.lbl}>Reality-checked</b><span className={s.lbl}>Air · rail · road</span></div>
-              <div><b className={s.lbl}>RHYE</b><span className={s.lbl}>Your travel companion</span></div>
+              <div>
+                <div className={s.rhyeWord}>
+                  <b className={s.lbl}>RHYE</b>
+                  {/* Tiny RHYE leaning on his name; drifts toward the cursor (React Bits Magnet). */}
+                  <Magnet wrapperClassName={s.rhyeMagnet} padding={70} magnetStrength={4} maxOffset={10} tilt={8}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img className={s.rhyeLean} src={RHYE} alt="" width={245} height={334} />
+                  </Magnet>
+                </div>
+                <span className={s.lbl}>Your travel companion</span>
+              </div>
             </div>
           </div>
         </div>
