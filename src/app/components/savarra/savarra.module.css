@@ -491,7 +491,7 @@
   .stickyPlan .starPill { padding: 0 14px; }
   .heroArea { height: 200vh; }
   /* Phones: the full hero holds, the wordmark lifts away, then it shrinks (as on desktop). */
-  .heroAfterExpand { height: 345vh; }
+  .heroAfterExpand { height: 425vh; }
   .logo { font-size: calc(17 * var(--u)); }
   .heroTitle { top: 24.5%; font-size: 13.4vw; }
   .wordmarkW { width: calc(358 * var(--u)); height: calc(70 * var(--u)); bottom: calc(34px + 92 * var(--u)); }
