@@ -162,7 +162,20 @@ export default function SavarraHome({ posts, postsFetchedAt, postsAccounts, puls
       const whyScene = desktop ? slatCanvas(cv("[data-why-canvas]"), [whyLeft, whyRight]) : null;
 
       cleanups.push(() => [wordScene, overScene, proScene, bandScene, whyScene].forEach((sc) => sc?.destroy()));
-      if (reduce) return;
+
+      // The floating "Plan a Trip" pill takes over once the hero (and its nav pill) starts to shrink away.
+      const sticky = q("[data-sticky-plan]")[0];
+      const stickyST = ScrollTrigger.create({
+        trigger: q("[data-hero-area]")[0],
+        start: () => `top+=${window.innerHeight * (0.15 + (desktop ? 1.8 : 0) + 0.05)} top`,
+        end: "max",
+        onToggle: (self) => {
+          sticky?.toggleAttribute("data-on", self.isActive);
+          sticky?.querySelector("a")?.setAttribute("tabindex", self.isActive ? "0" : "-1");
+        },
+      });
+      cleanups.push(() => stickyST.kill());
+      if (reduce) { ScrollTrigger.refresh(); return; }
 
       ctx = gsap.context(() => {
         // ── Load ──
@@ -292,6 +305,31 @@ export default function SavarraHome({ posts, postsFetchedAt, postsAccounts, puls
 
       {/* ── 0 · Opening: the photo card expands on a black stage, then hands over to the hero ── */}
       <HeroExpand src={HERO} />
+
+      {/* Floating "Plan a Trip": hidden over the hero (its nav has one), shown for the rest of the page. */}
+      <div className={s.stickyPlan} data-sticky-plan>
+        <StarBorder
+          as={Link}
+          href={PLAN_HREF}
+          tabIndex={-1}
+          className={`${s.lbl} ${s.starPill}`}
+          color="#ffffff"
+          trailColor="#ffffff"
+          duration={4}
+          direction="clockwise"
+          stars={1}
+          trailLength={0.3}
+          thickness={1}
+          radius={12}
+          glow={0.6}
+          hover="lap"
+          sparkle={false}
+          clickPulse
+          theme="dark"
+        >
+          Plan a Trip
+        </StarBorder>
+      </div>
 
       {/* ── 1 · Hero ── */}
       <section className={`${s.heroArea} ${s.heroAfterExpand}`} data-hero-area id="top">
