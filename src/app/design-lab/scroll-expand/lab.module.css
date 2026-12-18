@@ -1,0 +1,21 @@
+/* Lab-only restyle of the React Bits ScrollExpand, to match Rhinotrek. */
+.lab :global(.scroll-expand__title) {
+  font-family: var(--font-serif-display), Georgia, serif;
+  font-weight: 600;
+  font-variation-settings: "opsz" 60;
+  letter-spacing: -0.02em;
+  text-shadow: 0 2px 28px rgba(16, 36, 26, 0.45);
+}
+/* The hint sits on the cream page, outside the photo: brand green, not white. */
+.lab :global(.scroll-expand__hint) {
+  color: var(--color-brand, #245438);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Full-page demo: black around the card until the photo fills the screen. */
+.dark :global(.scroll-expand__stage) { background: #000; }
+.dark :global(.scroll-expand__hint) { color: rgb(250 249 245 / 0.7); }
+.dark :global(.scroll-expand__title) { padding: 0 4%; }
