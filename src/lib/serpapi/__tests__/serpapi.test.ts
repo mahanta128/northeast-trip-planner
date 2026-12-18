@@ -133,6 +133,42 @@ test("the monthly limit is configurable and enforced", async () => {
   assert.equal(f.calls.length, 1);
 });
 
+test("the monthly limit defaults to the plan's 250 searches", async () => {
+  const { monthlyLimit } = await import("../client");
+  assert.equal(monthlyLimit(), 250);
+});
+
+test("reaching the monthly limit emails one alert, and only when a mail key is set", async () => {
+  process.env.SERPAPI_MONTHLY_LIMIT = "1";
+  const mails: { to: string[]; subject: string; text: string }[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    assert.equal(String(url), "https://api.resend.com/emails");
+    mails.push(JSON.parse(String(init?.body)));
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  try {
+    // No key: nothing is sent, the search still works.
+    delete process.env.RESEND_API_KEY;
+    const f = fakeFetch(() => ({ body: BODY }));
+    assert.equal((await searchFlights(Q, { fetchImpl: f.fn, now: NOW })).status, "ok");
+    assert.equal(mails.length, 0);
+
+    // With a key: the search that reaches the limit sends one email; later refusals send none.
+    __resetKv();
+    process.env.RESEND_API_KEY = "re_test_never_shown";
+    assert.equal((await searchFlights(Q, { fetchImpl: f.fn, now: NOW })).status, "ok");
+    assert.equal((await searchFlights({ ...Q, departDate: "2027-01-16" }, { fetchImpl: f.fn, now: NOW })).status, "limit");
+    assert.equal(mails.length, 1);
+    assert.deepEqual(mails[0]!.to, ["support@rhinotrek.in"]);
+    assert.match(mails[0]!.subject, /SerpApi monthly limit reached \(1\/1, 2026-12\)/);
+    assert.ok(!JSON.stringify(mails).includes(KEY), "the SerpApi key never appears in the email");
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.RESEND_API_KEY;
+  }
+});
+
 test("return flights need a round trip and a well-formed token", async () => {
   const f = fakeFetch(() => ({ body: { other_flights: [{ flights: [leg("QP 1344", "GAU", "BLR", "2027-01-20 19:05", "2027-01-20 22:20", 195)], price: 20518 }] } }));
   const rt: FlightQuery = { ...Q, tripType: "round_trip", returnDate: "2027-01-20" };

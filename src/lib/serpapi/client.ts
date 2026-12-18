@@ -6,12 +6,15 @@
  *   in-memory) — cached answers spend nothing;
  * - joins identical requests already in flight instead of searching twice;
  * - spends a search only within the site's limits: a daily cap
- *   (SERPAPI_DAILY_LIMIT) and a monthly cap (SERPAPI_MONTHLY_LIMIT), kept
- *   below the plan's allowance so the plan never needs upgrading;
- * - stops searching for an hour once SerpApi says the account has run out.
+ *   (SERPAPI_DAILY_LIMIT) and a monthly cap (SERPAPI_MONTHLY_LIMIT, default
+ *   250: the plan's monthly allowance), so the plan never needs upgrading;
+ * - stops searching for an hour once SerpApi says the account has run out;
+ * - emails an alert (see lib/alerts/email.ts) once a month when the monthly
+ *   cap is reached or SerpApi reports the plan used up.
  * The API key stays on the server and never appears in results or errors.
  */
 import { kvGet, kvSet, takeRateLimit } from "../intelligence/cache";
+import { sendAlertEmail } from "../alerts/email";
 
 const ENDPOINT = "https://serpapi.com/search.json";
 const TIMEOUT_MS = 20_000;
@@ -19,6 +22,7 @@ const EXHAUSTED_KEY = "serp:exhausted";
 const EXHAUSTED_TTL_S = 60 * 60;
 const USAGE_TTL_S = 40 * 24 * 60 * 60;
 const EMPTY_TTL_S = 60 * 60; // "no results" is remembered briefly
+const ALERT_TTL_S = 40 * 24 * 60 * 60;
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -36,7 +40,7 @@ function posInt(v: string | undefined, fallback: number): number {
   const n = Number(v);
   return Number.isInteger(n) && n > 0 ? n : fallback;
 }
-export const monthlyLimit = () => posInt(process.env.SERPAPI_MONTHLY_LIMIT, 200);
+export const monthlyLimit = () => posInt(process.env.SERPAPI_MONTHLY_LIMIT, 250);
 export const dailyLimit = () => posInt(process.env.SERPAPI_DAILY_LIMIT, 25);
 
 export function serpApiConfigured(): boolean {
@@ -58,7 +62,37 @@ async function takeSearch(now: number): Promise<"ok" | "limit"> {
   if (used >= monthlyLimit()) return "limit";
   if (!(await takeRateLimit("serpapi:searches", dailyLimit(), "day", now))) return "limit";
   await kvSet(`serp:usage:${istMonth(now)}`, used + 1, USAGE_TTL_S, now);
+  if (used + 1 >= monthlyLimit()) await alertOncePerMonth("limit", used + 1, now);
   return "ok";
+}
+
+/**
+ * Emails support@rhinotrek.in once per month per reason: when Rhinotrek's own
+ * monthly cap is reached ("limit"), or when SerpApi says the plan has run out
+ * before that ("exhausted"). The flag is set first, so concurrent searches
+ * can't send duplicates.
+ */
+async function alertOncePerMonth(reason: "limit" | "exhausted", used: number, now: number): Promise<void> {
+  const month = istMonth(now);
+  const flag = `serp:alerted:${reason}:${month}`;
+  if (await kvGet<boolean>(flag, now)) return;
+  await kvSet(flag, true, ALERT_TTL_S, now);
+  const limit = monthlyLimit();
+  const subject =
+    reason === "limit"
+      ? `Rhinotrek: SerpApi monthly limit reached (${used}/${limit}, ${month})`
+      : `Rhinotrek: SerpApi says the plan's searches have run out (${month})`;
+  const text = [
+    reason === "limit"
+      ? `Rhinotrek has used ${used} of its ${limit} SerpApi searches for ${month} (India time).`
+      : `SerpApi refused a search because the account's searches have run out. Rhinotrek's own count for ${month} is ${used} of ${limit}.`,
+    "",
+    "Live flight, hotel and top-sights searches are paused until the new month starts (1st, India time). Cached results are still shown.",
+    "To allow more, raise SERPAPI_MONTHLY_LIMIT on Vercel (and the SerpApi plan if needed).",
+    "",
+    "Check usage: https://serpapi.com/manage-api-key",
+  ].join("\n");
+  await sendAlertEmail(subject, text);
 }
 
 type Outcome = { kind: "ok"; body: Record<string, unknown> } | { kind: "empty" } | { kind: "exhausted" } | { kind: "error" };
@@ -113,6 +147,7 @@ export async function cachedSearch<T>(
     const searchedAt = new Date(now).toISOString();
     if (outcome.kind === "exhausted") {
       await kvSet(EXHAUSTED_KEY, true, EXHAUSTED_TTL_S, now);
+      await alertOncePerMonth("exhausted", await searchesThisMonth(now), now);
       return { ok: false as const, status: "limit" as const, message: MESSAGES.limit };
     }
     if (outcome.kind === "error") return { ok: false as const, status: "unavailable" as const, message: MESSAGES.unavailable };

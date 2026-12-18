@@ -50,17 +50,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ─── CTA ready pulse ────────────────────────────────────── */
-
-@keyframes cta-ready-pulse {
-  0%, 100% { box-shadow: 0 4px 16px rgba(255, 56, 92, 0.28); }
-  50%       { box-shadow: 0 8px 36px rgba(255, 56, 92, 0.52), 0 0 0 5px rgba(255, 56, 92, 0.12); }
-}
-
-.cta-ready {
-  animation: cta-ready-pulse 2.2s ease-in-out infinite;
-}
-
 /* ─── Print / Save as PDF ────────────────────────────────── */
 
 @media print {

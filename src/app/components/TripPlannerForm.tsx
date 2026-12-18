@@ -13,7 +13,6 @@ import {
   computeBudget, getSeasonData, PERMIT_INFO, getFestivals,
   type BudgetTier, type ComputedBudget, type SeasonData, type PermitData, type FestivalData,
 } from "../lib/tripData";
-import { meghalayaKnowledge } from "../lib/meghalaya";
 
 const JourneyMap = dynamic(() => import("./JourneyMap"), {
   ssr: false,
@@ -92,35 +91,6 @@ export interface TripContext {
   endISO?: string;
 }
 
-/* ─── Pill ────────────────────────────────────────────────── */
-
-function Pill({
-  selected, onClick, disabled, children, accentColor,
-}: {
-  selected: boolean; onClick: () => void; disabled?: boolean; children: React.ReactNode;
-  accentColor?: string;
-}) {
-  const selectedOverride = selected && !disabled && accentColor
-    ? { background: accentColor, borderColor: accentColor }
-    : {};
-  return (
-    <button
-      type="button"
-      onClick={disabled ? undefined : onClick}
-      style={selectedOverride}
-      className={`relative px-4 py-2 rounded-full text-sm font-medium border transition-all duration-200 ${
-        disabled
-          ? "border-[#DDE8F7] bg-[#F9FBFF] text-[#A8B5C8] cursor-not-allowed"
-          : selected
-          ? "border-[#2551CC] bg-[#2551CC] text-white shadow-sm"
-          : "border-[#DDE8F7] bg-transparent text-[#6B7280] hover:border-[#2551CC]/50 hover:text-[#2551CC] cursor-pointer"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
 /* ─── Loading ─────────────────────────────────────────────── */
 
 export function LoadingState({ origin, place }: { origin: string; place: string }) {
@@ -172,58 +142,6 @@ export function LoadingState({ origin, place }: { origin: string; place: string 
       </ol>
     </div>
   );
-}
-
-type InsightStyle = {
-  icon: string; label: string;
-  bg: string; border: string;
-  iconBg: string; iconColor: string;
-  labelColor: string; textColor: string;
-  text: string;
-};
-
-function classify(item: string): InsightStyle {
-  const isWarn = item.startsWith("⚠");
-  const text   = item.replace(/^[✓⚠]\s*/, "").trim();
-  const t      = text.toLowerCase();
-
-  if (isWarn) {
-    if (/rain|monsoon|weather|flood|storm|cloud|fog|mist|temperature|climate/.test(t))
-      return {
-        icon: "weather", label: "Weather Advisory",
-        bg: "bg-[#EFF8FF]", border: "border-[#BAE0FD]",
-        iconBg: "bg-[#DBEAFE]", iconColor: "text-[#1D4ED8]",
-        labelColor: "text-[#1D4ED8]", textColor: "text-[#1E3A5F]", text,
-      };
-    if (/road|landslide|traffic|route|drive|highway|motorable|jeep|vehicle|km|hour/.test(t))
-      return {
-        icon: "road", label: "Road Advisory",
-        bg: "bg-[#FFF7ED]", border: "border-[#FDBA74]",
-        iconBg: "bg-[#FFEDD5]", iconColor: "text-[#C2410C]",
-        labelColor: "text-[#C2410C]", textColor: "text-[#7C2D12]", text,
-      };
-    return {
-      icon: "warning", label: "Warning",
-      bg: "bg-[#FFFBEB]", border: "border-[#FDE68A]",
-      iconBg: "bg-[#FEF3C7]", iconColor: "text-[#B45309]",
-      labelColor: "text-[#B45309]", textColor: "text-[#78350F]", text,
-    };
-  }
-
-  if (/^(book|bring|carry|check|consider|avoid|plan|note|remember|ensure|verify|download|ask|arrange|use|opt|hire|get|buy|pay)/i.test(text))
-    return {
-      icon: "tip", label: "Travel Tip",
-      bg: "bg-[#F9FBFF]", border: "border-[#DDE8F7]",
-      iconBg: "bg-[#EEF3FB]", iconColor: "text-[#2551CC]",
-      labelColor: "text-[#2551CC]", textColor: "text-[#1C2333]", text,
-    };
-
-  return {
-    icon: "check", label: "Confirmed",
-    bg: "bg-[#F0FDF4]", border: "border-[#BBF7D0]",
-    iconBg: "bg-[#DCFCE7]", iconColor: "text-[#16A34A]",
-    labelColor: "text-[#16A34A]", textColor: "text-[#14532D]", text,
-  };
 }
 
 function getRealityCategory(text: string, isWarn: boolean): string {
@@ -962,19 +880,6 @@ export function TripResults({ plan, context, onReset, onAskRhye }: { plan: TripP
     flushSync(() => setIsPrinting(true));
     window.print();
     setIsPrinting(false);
-  }
-
-  function getPace(): string {
-    const text = [...plan.tripFit.reasons, plan.tripFit.summary].join(" ").toLowerCase();
-    if (/relaxed|leisurely|slow|unhurried/.test(text)) return "Relaxed";
-    if (/adventure|active|trek|hiking|strenuous/.test(text)) return "Active";
-    return "Comfortable";
-  }
-
-  function getBestFor(): string {
-    return plan.tripFit.summary
-      .replace(/^(great|perfect|ideal|best) for /i, "")
-      .replace(/^(this trip is )?(great|perfect|ideal|best) for /i, "");
   }
 
   return (

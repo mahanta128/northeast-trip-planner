@@ -1,10 +1,8 @@
 import OpenAI from "openai";
-// import Anthropic from "@anthropic-ai/sdk";
 import { NextRequest, NextResponse } from "next/server";
 import { RHINOTREK_SYSTEM_PROMPT } from "@/lib/prompts/systemPrompt";
 
 const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-// const anthropicClient = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
 function getSeasonInfo(dateStr: string): { season: string; note: string } {
   const month = new Date(dateStr).getMonth() + 1;
@@ -179,18 +177,6 @@ All trips must route through Guwahati.`;
 
     return NextResponse.json({ plan: parsed });
   } catch (err) {
-    // Anthropic backup (commented):
-    // const message = await anthropicClient.messages.create({
-    //   model: "claude-sonnet-4-6",
-    //   max_tokens: 4096,
-    //   messages: [{ role: "user", content: prompt }],
-    // });
-    // const raw = (message.content[0] as { type: string; text: string }).text;
-    // const jsonStart = raw.indexOf("{");
-    // const jsonEnd = raw.lastIndexOf("}");
-    // const parsed = JSON.parse(raw.slice(jsonStart, jsonEnd + 1));
-    // return NextResponse.json({ plan: parsed });
-
     console.error("OpenAI API error:", err);
     return NextResponse.json({ error: "Failed to generate trip plan." }, { status: 500 });
   }
